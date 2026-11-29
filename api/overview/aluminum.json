@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-28T09:04:48+00:00",
+  "generated_at": "2026-11-29T08:59:54+00:00",
   "module": "aluminum",
-  "today": "2026-11-28",
+  "today": "2026-11-29",
   "metrics": [
     {
       "id": "al_spot_east",
@@ -23,7 +23,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -47,7 +47,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -71,7 +71,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -95,7 +95,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
         "rows_written": 10
       }
@@ -119,9 +119,9 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
-        "rows_written": 267
+        "rows_written": 266
       }
     },
     {
@@ -143,9 +143,9 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
-        "rows_written": 267
+        "rows_written": 266
       }
     },
     {
@@ -167,9 +167,9 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
-        "rows_written": 2538
+        "rows_written": 2537
       }
     },
     {
@@ -191,7 +191,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
         "rows_written": 231
       }
@@ -215,7 +215,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -239,7 +239,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -263,7 +263,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -287,7 +287,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-11-28T09:04:34+00:00",
+        "run_at": "2026-11-29T08:59:42+00:00",
         "status": "ok",
         "rows_written": 27
       }
