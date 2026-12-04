@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T01:06:52+00:00",
+  "generated_at": "2026-12-04T02:25:20+00:00",
   "metric": {
     "id": "al_spot_east",
     "name": "现货·华东",
@@ -10,15 +10,9 @@
   "range": "full",
   "points": [
     {
-      "date": "2026-10-27",
-      "value": 23890.0,
-      "change": null,
-      "src_change": -80.0
-    },
-    {
       "date": "2026-10-28",
       "value": 23930.0,
-      "change": 40.0,
+      "change": null,
       "src_change": 40.0
     },
     {
