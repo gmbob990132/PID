@@ -140,6 +140,44 @@
   .tz-ok{color:var(--navy);font-weight:700} .tz-no{color:#c9c5ba}
   .tz-chart{height:360px;margin-top:4px}
   .tz-close{float:right;border:1px solid var(--border2);background:var(--card);border-radius:999px;font-size:12px;padding:2px 10px;cursor:pointer;color:var(--sec)}
+  /* ===== 量化模块 ===== */
+  .qt-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px;margin:10px 0 10px}
+  .qt-head .t{font-size:18px;font-weight:700}
+  .qt-head .upd{font-size:12px;color:var(--muted)}
+  .qt-banner{border-radius:14px;padding:14px 16px;margin-bottom:14px;border:1px solid var(--border);background:var(--card);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px}
+  .qt-banner.ok{background:#f3f6fb;border-color:#d4e0f2}
+  .qt-banner.warn{background:#fff8eb;border-color:#f0cf85}
+  .qt-banner.act{background:#fdf2f2;border-color:#e8a9a6}
+  .qt-banner .main{font-size:15px;font-weight:700;color:var(--text)}
+  .qt-banner.warn .main{color:#8a5600}
+  .qt-banner.act .main{color:#b42318}
+  .qt-banner .sub{font-size:12.5px;color:var(--sec);margin-top:3px}
+  .qt-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .qt-badge.ok{background:#e3ecf9;color:var(--navy)}
+  .qt-badge.warn{background:#fce8be;color:#8a5600}
+  .qt-badge.act{background:#f9d2d0;color:#b42318}
+  .qt-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  @media (max-width:900px){.qt-cards{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:460px){.qt-cards{grid-template-columns:1fr}}
+  .qt-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.03)}
+  .qt-card .nm{font-size:12.5px;color:var(--sec)}
+  .qt-card .val{font-size:26px;font-weight:700;margin:6px 0 4px;line-height:1.1;font-variant-numeric:tabular-nums}
+  .qt-card .meta{font-size:12px;color:var(--sec);line-height:1.55}
+  .qt-card .pair-row{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--border)}
+  .qt-card .pair-row:last-child{border-bottom:none}
+  .qt-card .pair-row b{font-variant-numeric:tabular-nums}
+  .qt-alloc{display:flex;height:8px;border-radius:999px;overflow:hidden;background:#e8e6df;margin:8px 0 6px}
+  .qt-alloc .a{background:var(--navy)}
+  .qt-alloc .b{background:#2d8a8a}
+  .qt-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px 16px;margin-bottom:14px}
+  .qt-box-hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+  .qt-box-hd .t{font-size:15px;font-weight:700}
+  .qt-box-hd .s{font-size:12px;color:var(--muted)}
+  .qt-chart{width:100%;height:350px}
+  @media (max-width:600px){.qt-chart{height:270px}}
+  .qt-rules{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 16px;margin-top:14px;font-size:13px;color:var(--sec);line-height:1.7}
+  .qt-rules summary{cursor:pointer;font-weight:600;color:var(--text)}
+  .qt-rules ul{margin:8px 0 2px;padding-left:18px}
   /* ===== 技术指标分析 ===== */
   .wrap.wide{max-width:1180px}
   .tech-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0 4px}
@@ -347,7 +385,11 @@ function renderIndBar(){
   tz.className="ind-btn"+(curTop==="tz"?" on":"");
   tz.textContent="T助手"; tz.onclick=()=>selectTz();
   bar.appendChild(tz);
-  document.querySelector(".wrap").classList.toggle("wide", curTop==="tech"||curTop==="etf"||curTop==="macro"||curTop==="tz");
+  const qt=document.createElement("button");    // 量化（仅内部版）
+  qt.className="ind-btn"+(curTop==="quant"?" on":"");
+  qt.textContent="量化"; qt.onclick=()=>selectQuant();
+  bar.appendChild(qt);
+  document.querySelector(".wrap").classList.toggle("wide", curTop==="tech"||curTop==="etf"||curTop==="macro"||curTop==="tz"||curTop==="quant");
 }
 
 async function selectModule(id){
@@ -2248,6 +2290,7 @@ window.addEventListener("resize", ()=>{
   erpCharts.forEach(c=> c && c.resize && c.resize());
   if(metalsChart) metalsChart.resize();
   if(agriChart) agriChart.resize();
+  quantCharts.forEach(c=> c && c.resize && c.resize());
 });
 boot();
 // ================== T助手（重点股的关键价位、指标状态与历史统计；数据：t_api/，由 t-daily 每个交易日 21:00 更新）==================
@@ -2468,6 +2511,315 @@ function tzHelpHtml(){
     '<div class="tz-sec">历史统计</div>'+P+'统计过去 10 年里，与今天“同一趋势、同一侧条件满足数不少于今天”的交易日：次日价格触及第一/二档价位的比例，以及触及后当日收盘、1/2/3 日内出现 1.5% 价差的比例，和 3 日内往不利方向的平均最大幅度。“本股”只用这只股票自己的历史，“全部重点股”把所有重点股合在一起，样本更多。</p>'+
     '<div class="tz-sec">指标含义</div>'+["rsi6","rsi24","bias20","bias55","kdj","macd","boll","vr","atr"].map(k=>P+esc(N[k]||"")+'</p>').join("")+
     '<div class="tz-sec">置顶</div>'+P+'点卡片左上角的星标即可置顶/取消，保存在仓库的 tech_config/t_pins.csv，换设备也同步。需要先在「技术指标分析 → 股票池」设置一次 GitHub 令牌。</p>';
+}
+
+// ================== 量化模块（仅内部版；数据：quant_api/，由 quant-daily 每个交易日 21:00 更新）==================
+const QUANT_STRATEGIES = [
+  { id: "smic_hh", name: "中芯/华虹轮动", file: "quant_api/smic_hh.json" },
+];
+let quantSub = "smic_hh", quantData = null, quantErr = "", quantRange = "all", quantCharts = [];
+
+function quantDispose(){
+  quantCharts.forEach(c=>{ try{ c && c.dispose && c.dispose(); }catch(e){} });
+  quantCharts = [];
+}
+
+async function selectQuant(subId){
+  if(subId) quantSub = subId;
+  curTop = "quant"; chart = null; erpCharts = []; metalsChart = null; agriChart = null;
+  quantDispose();
+  renderIndBar(); renderQuantSubBar();
+  const pane = document.getElementById("pane");
+  pane.innerHTML = '<div class="empty">加载中…</div>';
+  quantErr = "";
+  const st = QUANT_STRATEGIES.find(x=>x.id===quantSub) || QUANT_STRATEGIES[0];
+  try{
+    quantData = await loadCached(st.file);
+  }catch(e){
+    quantData = null;
+    quantErr = "暂无量化数据（请先在 GitHub Actions 运行一次 quant-daily 工作流）：" + e.message;
+  }
+  if(curTop==="quant") renderQuantPane();
+}
+
+function renderQuantSubBar(){
+  const sb = document.getElementById("subBar");
+  sb.innerHTML = "";
+  QUANT_STRATEGIES.forEach(s=>{
+    const b = document.createElement("button");
+    b.className = "sub-btn" + (quantSub===s.id ? " on" : "");
+    b.textContent = s.name;
+    b.onclick = ()=> selectQuant(s.id);
+    sb.appendChild(b);
+  });
+}
+
+function qtFmtPct(v, dp=2, sign=true){
+  if(v==null || isNaN(v)) return "—";
+  const p = v * 100;
+  return (sign && p>0 ? "+" : "") + p.toFixed(dp) + "%";
+}
+
+function qtSliceStart(dates, rg){
+  if(rg==="all" || !dates.length) return 0;
+  const last = new Date(dates[dates.length-1]);
+  const d = new Date(last);
+  if(rg==="6m") d.setMonth(d.getMonth()-6);
+  else if(rg==="1y") d.setFullYear(d.getFullYear()-1);
+  else if(rg==="3y") d.setFullYear(d.getFullYear()-3);
+  const cut = d.toISOString().slice(0,10);
+  const idx = dates.findIndex(x=>x>=cut);
+  return idx < 0 ? 0 : idx;
+}
+
+function renderQuantPane(){
+  quantDispose();
+  const pane = document.getElementById("pane");
+  if(quantErr || !quantData){
+    pane.innerHTML = '<div class="empty">'+esc(quantErr||"暂无数据")+'</div>';
+    return;
+  }
+  const d = quantData, cfg = d.cfg||{}, lat = d.latest||{}, m = d.metrics||{}, ser = d.series||{};
+  const trades = d.trades || [];
+  const tier = Number(lat.tier||0);
+  const allocA = tier===2 ? 100 : (tier===1 ? 50 : 0);
+  const allocB = 100 - allocA;
+  const nameA = cfg.name_a || "中芯国际", nameB = cfg.name_b || "华虹半导体";
+  const thLow = cfg.th_low ?? 0.80, thMid = cfg.th_mid ?? 1.05, thHigh = cfg.th_high ?? 1.30;
+
+  // 1) 顶部决策横幅
+  let bCls = "ok", bBadge = "观望 · 维持持仓", bMain = "", bSub = "";
+  if(lat.pending_next_day){
+    const p = lat.pending_next_day;
+    const tA = p.to_tier===2?100:(p.to_tier===1?50:0), tB = 100-tA;
+    bCls = "act"; bBadge = "明日 T+1 调仓信号";
+    bMain = "今日收盘确认拐头！下一交易日收盘调整至：档位"+p.to_tier+"（"+tA+"% "+nameA+" : "+tB+"% "+nameB+"）";
+    bSub = "信号日 "+p.signal_date+"（R="+Number(p.signal_r).toFixed(4)+"，MA10="+Number(p.signal_ma10).toFixed(4)+"）；若明日任一标的停牌则顺延至双正常交易日收盘成交。";
+  }else if(lat.safety_dir){
+    const isUp = lat.safety_dir==="up";
+    bCls = "warn"; bBadge = (isUp?"向上":"向下")+"保险栓已拉开";
+    bMain = "警戒观察中 → 目标锁定档位"+lat.target_tier+"（当前仍在档位"+tier+"："+allocA+"% "+nameA+" : "+allocB+"% "+nameB+"）";
+    bSub = (isUp
+      ? "等待收盘 R 跌破 MA10（当前 R="+Number(lat.r).toFixed(4)+" vs MA10="+Number(lat.ma10).toFixed(4)+"）后发出换仓信号。"
+      : "等待收盘 R 站上 MA10（当前 R="+Number(lat.r).toFixed(4)+" vs MA10="+Number(lat.ma10).toFixed(4)+"）后发出换仓信号。");
+  }else{
+    bCls = "ok"; bBadge = "无警戒 · 维持持仓";
+    bMain = "当前持仓：档位"+tier+"（"+allocA+"% "+nameA+" : "+allocB+"% "+nameB+"），明日维持不变";
+    const nextHint = tier===2 ? ("向下首道警戒线 R ≤ "+thMid.toFixed(2))
+      : (tier===0 ? ("向上首道警戒线 R ≥ "+thMid.toFixed(2))
+      : ("向下警戒线 R ≤ "+thLow.toFixed(2)+" ｜ 向上警戒线 R ≥ "+thHigh.toFixed(2)));
+    bSub = "未触发跨档警戒线（"+nextHint+"）。";
+  }
+
+  // R 偏离 MA10 与距最近警戒线
+  const rVal = Number(lat.r), maVal = Number(lat.ma10);
+  const vsMa = maVal ? (rVal / maVal - 1) : 0;
+  const maArr = ser.ma10 || [];
+  const prevMa = maArr.length >= 2 ? Number(maArr[maArr.length-2]) : maVal;
+  const maDiff = maVal - prevMa;
+  let distTxt = "";
+  if(tier===2) distTxt = "距 "+thMid.toFixed(2)+" 向下线 "+qtFmtPct(rVal/thMid - 1, 1);
+  else if(tier===0) distTxt = "距 "+thMid.toFixed(2)+" 向上线 "+qtFmtPct(rVal/thMid - 1, 1);
+  else distTxt = "距 "+thLow.toFixed(2)+" ("+qtFmtPct(rVal/thLow-1,1)+") · 距 "+thHigh.toFixed(2)+" ("+qtFmtPct(rVal/thHigh-1,1)+")";
+
+  const s = m.strategy||{}, ba = m.bench_a||{}, bb = m.bench_b||{}, b50 = m.bench_5050||{};
+  const updTxt = (d.updated_at||"").replace("T"," ").slice(0,16);
+
+  let h = '<div class="qt-head"><span class="t">'+esc(cfg.name||"中芯/华虹轮动")+'</span><span class="upd">最新数据日 '+esc(lat.trade_date||"—")+' · 更新于 '+esc(updTxt||"—")+'</span></div>';
+  h += '<div class="qt-banner '+bCls+'"><div><div class="main">'+esc(bMain)+'</div><div class="sub">'+esc(bSub)+'</div></div><span class="qt-badge '+bCls+'">'+esc(bBadge)+'</span></div>';
+
+  // 2) 4 张核心卡片
+  h += '<div class="qt-cards">';
+  h += '<div class="qt-card"><div class="nm">相对估值比值 R (华虹PB ÷ 中芯PB)</div>'+
+       '<div class="val">'+rVal.toFixed(4)+'</div>'+
+       '<div class="meta">较 MA10 <b class="'+(vsMa>=0?"up":"down")+'">'+qtFmtPct(vsMa,2)+'</b>（'+(rVal>=maVal?"均线上方":"均线下方")+'）<br>'+esc(distTxt)+'</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">10 日趋势均线 MA10</div>'+
+       '<div class="val">'+maVal.toFixed(4)+'</div>'+
+       '<div class="meta">较前一日 <b class="'+(maDiff>=0?"up":"down")+'">'+(maDiff>=0?"+":"")+maDiff.toFixed(4)+'</b><br>最近 '+esc(String(cfg.ma_window||10))+' 个双正常交易日均值</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">两股最新收盘 PB 与前复权价</div>'+
+       '<div style="margin-top:6px">'+
+       '<div class="pair-row"><span>'+esc(nameA)+' <span style="color:var(--muted);font-size:11.5px">'+esc(cfg.code_a||"")+'</span></span><b>PB '+Number(lat.pb_a).toFixed(3)+' · '+Number(lat.close_a).toFixed(2)+'</b></div>'+
+       '<div class="pair-row"><span>'+esc(nameB)+' <span style="color:var(--muted);font-size:11.5px">'+esc(cfg.code_b||"")+'</span></span><b>PB '+Number(lat.pb_b).toFixed(3)+' · '+Number(lat.close_b).toFixed(2)+'</b></div>'+
+       '</div><div class="meta" style="margin-top:4px">PB 来源：理杏仁 ｜ 行情：腾讯财经</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">当前持仓档位与保险栓</div>'+
+       '<div class="val" style="font-size:21px">档位 '+tier+' <span style="font-size:13px;font-weight:500;color:var(--sec)">('+allocA+':'+allocB+')</span></div>'+
+       '<div class="qt-alloc"><div class="a" style="width:'+allocA+'%"></div><div class="b" style="width:'+allocB+'%"></div></div>'+
+       '<div class="meta">'+esc(nameA)+' '+allocA+'% ｜ '+esc(nameB)+' '+allocB+'%<br>保险栓：<b>'+esc(lat.safety_dir?((lat.safety_dir==="up"?"向上":"向下")+" → 档位"+lat.target_tier):"未拉开")+'</b></div></div>';
+  h += '</div>';
+
+  // 3) 时间范围切换 + 主图（R 与 MA10）
+  const rgs = [["6m","近6月"],["1y","近1年"],["3y","近3年"],["all","全部("+String(m.start_date||"2018").slice(0,4)+"起)"]];
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">PB 比值 R 与 MA10 走势</span> <span class="s">警戒线 '+thLow.toFixed(2)+' / '+thMid.toFixed(2)+' / '+thHigh.toFixed(2)+' · 三角标记为历史换仓信号日</span></div>'+
+       '<div class="ranges" style="margin:0">'+rgs.map(([k,lb])=>'<button class="rg'+(quantRange===k?' on':'')+'" data-qrg="'+k+'">'+lb+'</button>').join("")+'</div></div>'+
+       '<div id="qtChartR" class="qt-chart"></div></div>';
+
+  // 4) 策略净值对比 + 绩效表
+  const perfRows = [
+    ["轮动策略 (扣费)", s, true],
+    ["单持 "+nameA, ba, false],
+    ["单持 "+nameB, bb, false],
+    ["50:50 持有", b50, false],
+  ];
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">模拟净值与绩效对比</span> <span class="s">区间 '+esc(m.start_date||"")+' ~ '+esc(m.end_date||"")+' · T+1 收盘成交 · 单边 '+((cfg.one_way_fee||0.002)*100).toFixed(2)+'% / 双边 '+((cfg.one_way_fee||0.002)*200).toFixed(2)+'% 逐笔实扣 · 共 '+(m.trade_count||0)+' 笔换仓</span></div></div>';
+  h += '<div class="tbl-wrap" style="margin:6px 0 12px;border-radius:10px"><table><thead><tr><th>组合</th><th>期末净值</th><th>累计收益</th><th>年化收益</th><th>年化波动</th><th>夏普(算术)</th><th>最大回撤</th></tr></thead><tbody>';
+  perfRows.forEach(([nm, st, hi])=>{
+    const sty = hi ? ' style="font-weight:700;background:#f7f9fc"' : '';
+    h += '<tr'+sty+'><td>'+esc(nm)+'</td><td>'+(st.end_nav!=null?st.end_nav.toFixed(3):"—")+'</td>'+
+         '<td class="'+(st.total_ret>=0?"up":"down")+'">'+qtFmtPct(st.total_ret,2)+'</td>'+
+         '<td class="'+(st.cagr_cal>=0?"up":"down")+'">'+qtFmtPct(st.cagr_cal,2)+'</td>'+
+         '<td>'+qtFmtPct(st.ann_vol,2,false)+'</td>'+
+         '<td>'+(st.sharpe_arith!=null?st.sharpe_arith.toFixed(3):"—")+'</td>'+
+         '<td class="down">'+qtFmtPct(st.max_dd,2)+'</td></tr>';
+  });
+  h += '</tbody></table></div><div id="qtChartNav" class="qt-chart"></div></div>';
+
+  // 5) 历史换仓明细表（倒序）
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">历史换仓明细（共 '+trades.length+' 笔，按时间倒序）</span></div></div>';
+  if(!trades.length){
+    h += '<div class="empty">暂无换仓记录</div>';
+  }else{
+    h += '<div class="tbl-wrap" style="margin-top:6px;border-radius:10px"><table><thead><tr><th>#</th><th>拉栓日</th><th>信号日</th><th>成交日(T+1)</th><th>方向</th><th>档位变动</th><th>信号 R</th><th>MA10</th><th>换手</th><th>扣费</th><th>成交后净值</th></tr></thead><tbody>';
+    trades.slice().reverse().forEach(t=>{
+      const dCls = t.to_tier > t.from_tier ? "up" : "down";
+      h += '<tr><td>'+t.trade_no+'</td><td>'+esc(t.armed_date||"—")+'</td><td>'+esc(t.signal_date)+'</td><td>'+esc(t.exec_date)+'</td>'+
+           '<td class="'+dCls+'" style="font-weight:600">'+esc(t.direction)+'</td>'+
+           '<td>档位'+t.from_tier+' → 档位'+t.to_tier+'</td>'+
+           '<td>'+Number(t.signal_r).toFixed(4)+'</td><td>'+Number(t.signal_ma10).toFixed(4)+'</td>'+
+           '<td>'+(Number(t.turnover)*100).toFixed(1)+'%</td><td>'+Number(t.fee_pct).toFixed(2)+'%</td>'+
+           '<td>'+Number(t.nav_after).toFixed(4)+'</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  h += '</div>';
+
+  // 6) 折叠规则速查
+  h += '<details class="qt-rules"><summary>策略规则速查（G5 + MA10 两步走）</summary><ul>'+
+       '<li><b>核心指标</b>：R = 华虹半导体收盘 PB ÷ 中芯国际收盘 PB；MA10 = 最近 10 个双正常交易日 R 的算术平均。</li>'+
+       '<li><b>三档位</b>：档位 0（R ≤ '+thLow.toFixed(2)+'，0% 中芯 : 100% 华虹）、档位 1（中枢 '+thMid.toFixed(2)+'，50% : 50%）、档位 2（R ≥ '+thHigh.toFixed(2)+'，100% 中芯 : 0% 华虹）。</li>'+
+       '<li><b>第一步（拉保险栓）</b>：估值越过目标警戒线即进入警戒（支持跳级）；拉开后保留有效，仅在反向击穿另一侧警戒线时覆盖切换方向。</li>'+
+       '<li><b>第二步（均线拐头）</b>：严格从拉栓次日起监测——向上保险栓且 R &lt; MA10、或向下保险栓且 R &gt; MA10 时，收盘发出换仓信号。</li>'+
+       '<li><b>第三步（T+1 成交与复位）</b>：次日双正常交易日收盘按目标档位调仓（任一停牌则顺延），单边 0.20% / 双边 0.40% 按实际换手实扣，成交后保险栓复位清零。</li>'+
+       '</ul></details>';
+
+  pane.innerHTML = h;
+  pane.querySelectorAll("[data-qrg]").forEach(btn=>{
+    btn.onclick = ()=>{ quantRange = btn.getAttribute("data-qrg"); renderQuantPane(); };
+  });
+  drawQuantCharts();
+}
+
+function drawQuantCharts(){
+  const d = quantData, cfg = d.cfg||{}, ser = d.series||{}, trades = d.trades||[];
+  const datesAll = ser.dates || [];
+  if(!datesAll.length) return;
+  const sIdx = qtSliceStart(datesAll, quantRange);
+  const dates = datesAll.slice(sIdx);
+  const rArr = (ser.r||[]).slice(sIdx);
+  const maArr = (ser.ma10||[]).slice(sIdx);
+  const pbA = (ser.pb_a||[]).slice(sIdx);
+  const pbB = (ser.pb_b||[]).slice(sIdx);
+  const tierArr = (ser.tier||[]).slice(sIdx);
+  const thLow = cfg.th_low ?? 0.80, thMid = cfg.th_mid ?? 1.05, thHigh = cfg.th_high ?? 1.30;
+  const nameA = cfg.name_a || "中芯国际", nameB = cfg.name_b || "华虹半导体";
+
+  // 图 1：R 与 MA10 走势
+  const elR = document.getElementById("qtChartR");
+  if(elR){
+    const c1 = echarts.init(elR);
+    quantCharts.push(c1);
+    const dateSet = new Set(dates);
+    const pts = trades.filter(t=>dateSet.has(t.signal_date)).map(t=>{
+      const toA = t.to_tier > t.from_tier;
+      return {
+        name: toA ? "换中芯" : "换华虹",
+        coord: [t.signal_date, t.signal_r],
+        value: "档"+t.from_tier+"→"+t.to_tier,
+        symbol: "triangle",
+        symbolRotate: toA ? 0 : 180,
+        symbolSize: 11,
+        itemStyle: { color: toA ? "#d43f3a" : "#2d8a4e" },
+        label: { show: true, position: toA ? "top" : "bottom", fontSize: 10.5, color: toA ? "#b42318" : "#226b3a", formatter: "档"+t.from_tier+"→"+t.to_tier }
+      };
+    });
+    c1.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["PB比值 R", "MA10"] },
+      grid: { left: 48, right: 24, top: 34, bottom: 52 },
+      tooltip: {
+        trigger: "axis",
+        formatter: params => {
+          if(!params || !params.length) return "";
+          const i = params[0].dataIndex;
+          return "<b>"+dates[i]+"</b><br>"+
+            "比值 R：<b>"+Number(rArr[i]).toFixed(4)+"</b><br>"+
+            "MA10："+Number(maArr[i]).toFixed(4)+"<br>"+
+            nameA+" PB："+Number(pbA[i]).toFixed(4)+" ｜ "+nameB+" PB："+Number(pbB[i]).toFixed(4)+"<br>"+
+            "当日档位：档位 "+tierArr[i];
+        }
+      },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: "#888" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 20, bottom: 6 }],
+      series: [
+        {
+          name: "PB比值 R", type: "line", data: rArr, showSymbol: false,
+          lineStyle: { color: "#1f3050", width: 2 }, itemStyle: { color: "#1f3050" },
+          markLine: {
+            symbol: "none", silent: true,
+            data: [
+              { yAxis: thHigh, lineStyle: { color: "#d43f3a", type: "dashed", width: 1.2 }, label: { formatter: "档位2 "+thHigh.toFixed(2), color: "#d43f3a", position: "insideEndTop", fontSize: 11 } },
+              { yAxis: thMid,  lineStyle: { color: "#888",    type: "dashed", width: 1.1 }, label: { formatter: "中枢 "+thMid.toFixed(2),   color: "#666",    position: "insideEndTop", fontSize: 11 } },
+              { yAxis: thLow,  lineStyle: { color: "#3a9d3a", type: "dashed", width: 1.2 }, label: { formatter: "档位0 "+thLow.toFixed(2),  color: "#3a9d3a", position: "insideEndBottom", fontSize: 11 } }
+            ]
+          },
+          markPoint: { data: pts }
+        },
+        {
+          name: "MA10", type: "line", data: maArr, showSymbol: false,
+          lineStyle: { color: "#d97706", width: 1.5, type: "dashed" }, itemStyle: { color: "#d97706" }
+        }
+      ]
+    });
+  }
+
+  // 图 2：净值对比（按当前所选区间起点归一到 1.0）
+  const elN = document.getElementById("qtChartNav");
+  if(elN){
+    const c2 = echarts.init(elN);
+    quantCharts.push(c2);
+    const norm = arr => {
+      const sl = (arr||[]).slice(sIdx);
+      const b = sl[0] || 1;
+      return sl.map(v => Number((v / b).toFixed(4)));
+    };
+    const navS = norm(ser.nav), navA = norm(ser.nav_a), navB = norm(ser.nav_b);
+    const nav50 = navA.map((v, i) => Number((0.5 * v + 0.5 * navB[i]).toFixed(4)));
+    c2.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["轮动策略(扣费)", "单持"+nameA, "单持"+nameB, "50:50持有"] },
+      grid: { left: 52, right: 24, top: 34, bottom: 52 },
+      tooltip: {
+        trigger: "axis",
+        formatter: params => {
+          if(!params || !params.length) return "";
+          const head = "<b>"+params[0].axisValue+"</b>";
+          return head + "<br>" + params.map(p => p.marker + p.seriesName + "：<b>" + Number(p.value).toFixed(3) + "</b>（" + qtFmtPct(Number(p.value)-1, 1) + "）").join("<br>");
+        }
+      },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: "#888" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 20, bottom: 6 }],
+      series: [
+        { name: "轮动策略(扣费)", type: "line", data: navS, showSymbol: false, lineStyle: { color: "#d43f3a", width: 2.3 }, itemStyle: { color: "#d43f3a" } },
+        { name: "单持"+nameA,     type: "line", data: navA, showSymbol: false, lineStyle: { color: "#1f3050", width: 1.4 }, itemStyle: { color: "#1f3050" } },
+        { name: "单持"+nameB,     type: "line", data: navB, showSymbol: false, lineStyle: { color: "#2d8a8a", width: 1.4 }, itemStyle: { color: "#2d8a8a" } },
+        { name: "50:50持有",      type: "line", data: nav50, showSymbol: false, lineStyle: { color: "#9c9a93", width: 1.3, type: "dashed" }, itemStyle: { color: "#9c9a93" } }
+      ]
+    });
+  }
 }
 </script>
 </body>
