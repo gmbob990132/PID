@@ -443,6 +443,27 @@ def compute_dps_365_series(trade_dates, div_list):
     return out
 
 
+def _build_tr_cny(trade_dates, closes_raw, div_list, fx_arr=None, tax_rate=0.0):
+    """
+    用不复权收盘价 + 除息日现金分红构造严格乘法总收益净值指数（彻底避免腾讯算术前复权出现负价/近零价失真）。
+      r_t = (P_raw[t] + D_t * (1 - tax_rate)) / P_raw[t-1] * (FX[t] / FX[t-1] if fx else 1)
+    """
+    mapped_div = {}
+    for ex_d, amt in sorted(div_list):
+        idx = np.searchsorted(trade_dates, str(ex_d))
+        if 0 < idx < len(trade_dates):
+            mapped_div[trade_dates[idx]] = mapped_div.get(trade_dates[idx], 0.0) + float(amt)
+    tr = [1.0]
+    net_f = 1.0 - tax_rate
+    for i in range(1, len(trade_dates)):
+        div_net = mapped_div.get(trade_dates[i], 0.0) * net_f
+        ret = (closes_raw[i] + div_net) / closes_raw[i - 1]
+        if fx_arr is not None:
+            ret *= fx_arr[i] / fx_arr[i - 1]
+        tr.append(tr[-1] * ret)
+    return tr
+
+
 def build_dataset_from_db(conn, cfg=None):
     cfg = {**CFG, **(cfg or {})}
     p_sm = pd.read_sql_query(
@@ -500,26 +521,10 @@ def build_dataset_from_db(conn, cfg=None):
     df["avg_dy"] = 0.5 * (df["dy_sm"] + df["dy_sha"])
     df["avg_dy_10"] = df["avg_dy"].rolling(w, min_periods=w).mean()
 
-    # 三只标的人民币总收益净值序列（神华 H 严格实扣 20% 港股通红利税）
-    df["tr_sm_cny"] = df["close_sm_qfq"] / df["close_sm_qfq"].iloc[0]
-    df["tr_sha_cny"] = df["close_sha_qfq"] / df["close_sha_qfq"].iloc[0]
-
-    mapped_div_h = {}
-    for ex_d, amt in sorted(div_shh):
-        idx = np.searchsorted(tds, str(ex_d))
-        if 0 < idx < len(tds):
-            mapped_div_h[tds[idx]] = mapped_div_h.get(tds[idx], 0.0) + float(amt)
-
-    tr_shh = [1.0]
-    net_f = 1.0 - cfg["hk_div_tax"]
-    c_h = df["close_shh_raw"].values
-    fxs = df["fx"].values
-    for i in range(1, len(df)):
-        div_net = mapped_div_h.get(tds[i], 0.0) * net_f
-        ret_hkd = (c_h[i] + div_net) / c_h[i - 1]
-        ret_cny = ret_hkd * (fxs[i] / fxs[i - 1])
-        tr_shh.append(tr_shh[-1] * ret_cny)
-    df["tr_shh_cny"] = tr_shh
+    # 三只标的人民币乘法总收益净值序列（不复权收盘价 + 现金分红再投；神华 H 严格实扣 20% 港股通红利税）
+    df["tr_sm_cny"] = _build_tr_cny(tds, df["close_sm_raw"].values, div_sm, fx_arr=None, tax_rate=0.0)
+    df["tr_sha_cny"] = _build_tr_cny(tds, df["close_sha_raw"].values, div_sha, fx_arr=None, tax_rate=0.0)
+    df["tr_shh_cny"] = _build_tr_cny(tds, df["close_shh_raw"].values, div_shh, fx_arr=df["fx"].values, tax_rate=cfg["hk_div_tax"])
     return df
 
 

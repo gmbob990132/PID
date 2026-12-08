@@ -323,6 +323,74 @@ HONGQIAO_DIV_SEED = [
 ]
 
 
+def fetch_cn_dividends_lixinger(bare_code="000807", start_date="2016-01-01", end_date=None, price_map=None, token=None):
+    """从理杏仁拉取 A 股历史现金分红，统一换算为每股派息（元/股）。"""
+    tok = token or os.environ.get("LIXINGER_TOKEN")
+    if not tok:
+        raise RuntimeError("未设置 LIXINGER_TOKEN")
+    url = "https://open.lixinger.com/api/cn/company/dividend"
+    headers = {"Content-Type": "application/json", "Accept-Encoding": "gzip", "User-Agent": UA}
+    d_start = date.fromisoformat(start_date)
+    d_end = date.fromisoformat(end_date) if end_date else datetime.now(CN_TZ).date()
+    merged = {}
+    cur = d_start
+    while cur <= d_end:
+        seg_end = min(d_end, date(cur.year + 8, 12, 31))
+        body = {"token": tok, "stockCode": bare_code, "startDate": cur.isoformat(), "endDate": seg_end.isoformat()}
+        req = Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+        with urlopen(req, timeout=25) as resp:
+            raw = resp.read()
+            if resp.headers.get("Content-Encoding") == "gzip":
+                raw = gzip.decompress(raw)
+            res = json.loads(raw.decode("utf-8"))
+        if res.get("code") != 1:
+            raise RuntimeError(f"理杏仁 A 股分红返回错误: {res}")
+        for item in res.get("data") or []:
+            d_raw = item.get("exDate") or item.get("exDividendDate") or item.get("date") or ""
+            d_str = str(d_raw)[:10]
+            amt = item.get("dividend")
+            if amt is None:
+                amt = item.get("cashDividend")
+            if d_str and amt is not None:
+                try:
+                    v = float(amt)
+                    if v > 0:
+                        if price_map and price_map.get(d_str) and (v / price_map[d_str]) > 0.30:
+                            v = v / 10.0
+                        merged[d_str] = merged.get(d_str, 0.0) + v
+                except (TypeError, ValueError):
+                    pass
+        cur = seg_end + timedelta(days=1)
+        time.sleep(0.15)
+    return sorted(merged.items())
+
+
+def fetch_cn_dividends_em(bare_code="000807"):
+    """东方财富 A 股历史分红备用源（每 10 股派现 ÷ 10）。"""
+    url = (
+        "https://datacenter.eastmoney.com/securities/api/data/v1/get"
+        f"?reportName=RPT_SHAREBONUS_DET&columns=EX_DIVIDEND_DATE,PRETAX_BONUS_RMB"
+        f"&filter=(SECURITY_CODE%3D%22{bare_code}%22)&pageNumber=1&pageSize=100"
+    )
+    req = Request(url, headers={"User-Agent": UA})
+    with urlopen(req, timeout=20) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    rows = ((data.get("result") or {}).get("data")) or []
+    merged = {}
+    for item in rows:
+        d_raw = item.get("EX_DIVIDEND_DATE") or ""
+        v = item.get("PRETAX_BONUS_RMB")
+        if d_raw and v is not None:
+            try:
+                fv = float(v) / 10.0
+                if fv > 0:
+                    d_str = str(d_raw)[:10]
+                    merged[d_str] = merged.get(d_str, 0.0) + fv
+            except (TypeError, ValueError):
+                pass
+    return sorted(merged.items())
+
+
 def fetch_hk_dividends_lixinger(bare_code="01378", start_date="2017-10-01", end_date=None, token=None):
     """从理杏仁拉取港股历史现金分红（不触发 Yahoo 429 限流）。"""
     tok = token or os.environ.get("LIXINGER_TOKEN")
@@ -412,11 +480,27 @@ def sync_all(conn, full_refresh=False):
     """同步云铝/宏桥轮动所需全部数据到 data/quant.db。"""
     start_all = CFG["fetch_start"]
 
-    # 1. 云铝股份（前复权用于总收益 + 不复权备用）与中国宏桥（不复权）
-    print("[行情] 拉取云铝股份 (sz000807) 前复权日线...")
-    df_yl = fetch_tencent_kline("sz000807", start_date=start_all, qfq=True)
+    # 1. 云铝股份（不复权用于乘法总收益，避免腾讯算术前复权早期失真）与中国宏桥（不复权）
+    print("[行情] 拉取云铝股份 (sz000807) 不复权日线...")
+    df_yl = fetch_tencent_kline("sz000807", start_date=start_all, qfq=False)
     upsert_prices(conn, "sz000807", df_yl)
+    yl_price_map = dict(zip(df_yl["trade_date"], df_yl["close_raw"]))
     print(f"       入库 {len(df_yl)} 条 ({df_yl['trade_date'].iloc[0]} ~ {df_yl['trade_date'].iloc[-1]})")
+
+    print("[分红] 拉取云铝股份 (000807.SZ) 历史现金分红...")
+    yl_divs = []
+    for nm_s, fn in [
+        ("理杏仁", lambda: fetch_cn_dividends_lixinger("000807", start_date="2016-01-01", price_map=yl_price_map)),
+        ("东财备用", lambda: fetch_cn_dividends_em("000807")),
+    ]:
+        try:
+            yl_divs = fn()
+            if yl_divs:
+                upsert_div(conn, "sz000807", yl_divs)
+                print(f"       [{nm_s}] 入库 {len(yl_divs)} 次分红（最新 {yl_divs[-1]}）")
+                break
+        except Exception as e:
+            print(f"       [{nm_s}] 失败：{type(e).__name__}: {e}")
 
     print("[行情] 拉取中国宏桥 (hk01378) 不复权日线...")
     df_hq = fetch_tencent_kline("hk01378", start_date=start_all, qfq=False)
@@ -497,7 +581,11 @@ def sync_all(conn, full_refresh=False):
 def build_dataset_from_db(conn, cfg=None):
     cfg = {**CFG, **(cfg or {})}
     p_yl = pd.read_sql_query(
-        "SELECT trade_date, close_qfq AS close_yl, volume AS vol_yl FROM yl_hq_price WHERE symbol='sz000807' ORDER BY trade_date",
+        "SELECT trade_date, COALESCE(close_raw, close_qfq) AS close_yl, volume AS vol_yl FROM yl_hq_price WHERE symbol='sz000807' ORDER BY trade_date",
+        conn,
+    )
+    divs_yl = pd.read_sql_query(
+        "SELECT ex_date, amount FROM yl_hq_div WHERE symbol='sz000807' ORDER BY ex_date",
         conn,
     )
     p_hq = pd.read_sql_query(
@@ -617,7 +705,21 @@ def build_dataset_from_db(conn, cfg=None):
         ret_cny = ret_hkd * (fxs[i] / fxs[i - 1])
         tr_hq.append(tr_hq[-1] * ret_cny)
     df["tr_hq_cny"] = tr_hq
-    df["tr_yl_cny"] = df["close_yl"] / df["close_yl"].iloc[0]
+
+    # 构造云铝股份乘法总收益净值指数 tr_yl_cny（不复权收盘价 + 现金分红再投，彻底消除腾讯算术前复权失真）
+    mapped_div_yl = {}
+    for _, r in divs_yl.iterrows():
+        ex_d = str(r["ex_date"])
+        idx = np.searchsorted(trade_dates, ex_d)
+        if 0 < idx < len(trade_dates):
+            td = trade_dates[idx]
+            mapped_div_yl[td] = mapped_div_yl.get(td, 0.0) + float(r["amount"])
+    tr_yl = [1.0]
+    closes_yl = df["close_yl"].values
+    for i in range(1, len(df)):
+        ret_yl = (closes_yl[i] + mapped_div_yl.get(trade_dates[i], 0.0)) / closes_yl[i - 1]
+        tr_yl.append(tr_yl[-1] * ret_yl)
+    df["tr_yl_cny"] = tr_yl
 
     return df
 
