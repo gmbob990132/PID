@@ -1,12 +1,12 @@
 name: quant-daily
-# 量化模块（内部版）：每个交易日北京时间 21:00 运行中芯国际H / 华虹半导体H 轮动模型 → data/quant.db & quant_api/
+# 量化模块（内部版）：每个交易日北京时间 21:00 运行全部量化策略 → data/quant.db & quant_api/
 on:
   schedule:
     - cron: '0 13 * * 1-5'     # UTC 13:00 = 北京 21:00
   workflow_dispatch:
     inputs:
       full_refresh:
-        description: '是否强制全量重拉历史 PB（默认增量补近45天）'
+        description: '是否强制全量重拉历史数据（默认增量补近45-60天）'
         required: false
         default: 'false'
         type: boolean
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,8 +26,10 @@ jobs:
           python-version: '3.12'
       - run: pip install pandas numpy --quiet
       - name: 离线边界自检
-        run: python3 quant_rotation.py --selftest
-      - name: 拉取数据并运行轮动回测
+        run: |
+          python3 quant_rotation.py --selftest
+          python3 quant_yl_hq.py --selftest
+      - name: 策略1 · 中芯国际H / 华虹半导体H 轮动
         env:
           LIXINGER_TOKEN: ${{ secrets.LIXINGER_TOKEN }}
         run: |
@@ -35,8 +37,19 @@ jobs:
           if [ "${{ inputs.full_refresh }}" = "true" ]; then EXTRA="--full-refresh"; fi
           python3 quant_rotation.py --backtest --pb-source lixinger $EXTRA \
             --export quant_api/smic_hh.json \
-            --summary-md /tmp/quant_summary.md
-          cat /tmp/quant_summary.md >> "$GITHUB_STEP_SUMMARY"
+            --summary-md /tmp/quant_smic_hh.md
+          cat /tmp/quant_smic_hh.md >> "$GITHUB_STEP_SUMMARY"
+      - name: 策略2 · 云铝股份 / 中国宏桥 跨市场轮动（融合E & 融合C-阶梯）
+        env:
+          LIXINGER_TOKEN: ${{ secrets.LIXINGER_TOKEN }}
+        run: |
+          EXTRA=""
+          if [ "${{ inputs.full_refresh }}" = "true" ]; then EXTRA="--full-refresh"; fi
+          python3 quant_yl_hq.py --backtest $EXTRA \
+            --export quant_api/yl_hq.json \
+            --summary-md /tmp/quant_yl_hq.md
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/quant_yl_hq.md >> "$GITHUB_STEP_SUMMARY"
       - name: 提交数据（无变化则跳过）
         run: |
           git config user.name  "github-actions"
