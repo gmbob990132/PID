@@ -169,6 +169,15 @@
   .qt-alloc{display:flex;height:8px;border-radius:999px;overflow:hidden;background:#e8e6df;margin:8px 0 6px}
   .qt-alloc .a{background:var(--navy)}
   .qt-alloc .b{background:#2d8a8a}
+  .qt-alloc .c{background:#c9c5ba}
+  .qt-dual{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  @media (max-width:780px){.qt-dual{grid-template-columns:1fr}}
+  .qt-strat-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px}
+  .qt-strat-card.act{border-color:#e8a9a6;background:#fdf7f7}
+  .qt-strat-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+  .qt-strat-top .nm{font-size:15px;font-weight:700}
+  .qt-chart-sm{width:100%;height:240px}
+  @media (max-width:600px){.qt-chart-sm{height:200px}}
   .qt-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px 16px;margin-bottom:14px}
   .qt-box-hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
   .qt-box-hd .t{font-size:15px;font-weight:700}
@@ -2516,8 +2525,9 @@ function tzHelpHtml(){
 // ================== 量化模块（仅内部版；数据：quant_api/，由 quant-daily 每个交易日 21:00 更新）==================
 const QUANT_STRATEGIES = [
   { id: "smic_hh", name: "中芯/华虹轮动", file: "quant_api/smic_hh.json" },
+  { id: "yl_hq",   name: "云铝/宏桥轮动", file: "quant_api/yl_hq.json" },
 ];
-let quantSub = "smic_hh", quantData = null, quantErr = "", quantRange = "all", quantCharts = [];
+let quantSub = "smic_hh", quantData = null, quantErr = "", quantRange = "all", quantCharts = [], quantYlTab = "fusion_e";
 
 function quantDispose(){
   quantCharts.forEach(c=>{ try{ c && c.dispose && c.dispose(); }catch(e){} });
@@ -2579,6 +2589,7 @@ function renderQuantPane(){
     pane.innerHTML = '<div class="empty">'+esc(quantErr||"暂无数据")+'</div>';
     return;
   }
+  if(quantSub === "yl_hq"){ renderQuantYlHq(pane); return; }
   const d = quantData, cfg = d.cfg||{}, lat = d.latest||{}, m = d.metrics||{}, ser = d.series||{};
   const trades = d.trades || [];
   const tier = Number(lat.tier||0);
@@ -2831,6 +2842,240 @@ function drawQuantCharts(){
       yAxis: { type: "value", scale: true, axisLabel: { color: "#888" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
       dataZoom: [{ type: "inside" }, { type: "slider", height: 20, bottom: 6 }],
       series: navSeries
+    });
+  }
+}
+
+function renderQuantYlHq(pane){
+  const d = quantData, cfg = d.cfg||{}, lat = d.latest||{}, sts = d.strategies||{}, bm = d.benchmarks||{}, ser = d.series||{};
+  const fe = sts.fusion_e||{}, fc = sts.fusion_c||{};
+  const updTxt = (d.updated_at||"").replace("T"," ").slice(0,16);
+  const pbFull = cfg.pb_full??1.40, pbHalf = cfg.pb_half??2.20, pbCash = cfg.pb_cash??2.80;
+  const ahLow = cfg.ah_low??120, ahMid = cfg.ah_mid??128, ahHigh = cfg.ah_high??136;
+  const rpbLow = cfg.rpb_low??1.30, rpbHigh = cfg.rpb_high??2.40;
+
+  let h = '<div class="qt-head"><span class="t">'+esc(cfg.name||"云铝股份 / 中国宏桥 跨市场轮动")+'</span><span class="upd">最新共同交易日 '+esc(lat.trade_date||"—")+' · 更新于 '+esc(updTxt||"—")+'</span></div>';
+
+  // 1) 并排双策略当前状态卡片（融合 E vs 融合 C-阶梯）
+  h += '<div class="qt-dual">';
+  [["fusion_e", fe, "策略一 · 融合 E（去重版）", "纯宽基 AH_10 + PB 阶梯止盈阀"],
+   ["fusion_c", fc, "策略二 · 融合 C-阶梯（去重版）", "50% 宽基 AH + 50% 轮动 C + PB 阶梯"]].forEach(([key, obj, title, desc])=>{
+    const st = obj.state||{}, w = st.current_weights||[0,0,1];
+    const pYl = Math.round((w[0]||0)*100), pHq = Math.round((w[1]||0)*100), pCa = Math.round((w[2]||0)*100);
+    const act = !!st.will_rebal_tomorrow;
+    const badgeCls = act ? "act" : "ok";
+    const badgeTxt = act ? ("明日调仓 → "+st.next_pos) : "明日维持不变";
+    // 距离下一个触发阈值的缓冲提示
+    const v = st.valve || "FULL";
+    let bufPb = "";
+    if(v==="FULL") bufPb = "距 2.20 减半线 "+qtFmtPct(lat.avg_pb/pbHalf - 1, 1);
+    else if(v==="HALF") bufPb = "距 1.40 满仓("+qtFmtPct(lat.avg_pb/pbFull-1,1)+") · 距 2.80 清仓("+qtFmtPct(lat.avg_pb/pbCash-1,1)+")";
+    else bufPb = "距 1.40 重进线 "+qtFmtPct(lat.avg_pb/pbFull - 1, 1);
+    const bufAh = st.w_ah===1 ? ("距 AH≥"+ahHigh+" 换宏桥 "+(lat.ah_10-ahHigh).toFixed(1)+"点") : ("距 AH≤"+ahLow+" 换云铝 +"+(lat.ah_10-ahLow).toFixed(1)+"点");
+    const bufRpb = key==="fusion_c" ? (" ｜ "+(st.w_pb===1 ? ("距 R_pb≥"+rpbHigh.toFixed(2)+" "+(lat.r_pb-rpbHigh).toFixed(2)) : ("距 R_pb≤"+rpbLow.toFixed(2)+" +"+(lat.r_pb-rpbLow).toFixed(2)))) : "";
+
+    h += '<div class="qt-strat-card'+(act?" act":"")+'">'+
+      '<div class="qt-strat-top"><div><div class="nm">'+esc(title)+'</div><div style="font-size:12px;color:var(--muted)">'+esc(desc)+'</div></div>'+
+      '<span class="qt-badge '+badgeCls+'">'+esc(badgeTxt)+'</span></div>'+
+      '<div style="font-size:20px;font-weight:700;margin:6px 0 2px">'+esc(st.current_pos||"—")+' <span style="font-size:12.5px;font-weight:500;color:var(--sec)">[止盈阀: '+esc(v)+']</span></div>'+
+      '<div class="qt-alloc"><div class="a" style="width:'+pYl+'%"></div><div class="b" style="width:'+pHq+'%"></div><div class="c" style="width:'+pCa+'%"></div></div>'+
+      '<div style="font-size:12px;color:var(--sec);line-height:1.6">云铝 '+pYl+'% ｜ 宏桥 '+pHq+'% ｜ 现金 '+pCa+'%<br>'+
+      '止盈缓冲：'+esc(bufPb)+'<br>选股缓冲：'+esc(bufAh+bufRpb)+'</div></div>';
+  });
+  h += '</div>';
+
+  // 2) 4 张核心输入指标卡
+  h += '<div class="qt-cards">';
+  h += '<div class="qt-card"><div class="nm">宽基 AH 10日均线 (AH_10)</div>'+
+       '<div class="val">'+Number(lat.ah_10).toFixed(2)+'</div>'+
+       '<div class="meta">当日 7 蓝筹中位数：<b>'+Number(lat.ah_broad).toFixed(2)+'</b>'+(lat.hsahp!=null?'<br>官方 HSAHP 参考：<b>'+Number(lat.hsahp).toFixed(2)+'</b>':'')+'<br>阈值：'+ahLow+' / '+ahMid+' / '+ahHigh+'</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">行业平均 PB (avg_PB)</div>'+
+       '<div class="val">'+Number(lat.avg_pb).toFixed(3)+'</div>'+
+       '<div class="meta">云铝 PB '+Number(lat.pb_yl).toFixed(3)+' · 宏桥 PB '+Number(lat.pb_hq).toFixed(3)+'<br>阶梯阀：≤'+pbFull.toFixed(1)+'满 / ≥'+pbHalf.toFixed(1)+'半 / ≥'+pbCash.toFixed(1)+'清</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">PB 相对比值 (R_pb = 云铝÷宏桥)</div>'+
+       '<div class="val">'+Number(lat.r_pb).toFixed(3)+'</div>'+
+       '<div class="meta">轮动 C 区间：≤'+rpbLow.toFixed(2)+' 换云铝<br>≥'+rpbHigh.toFixed(2)+' 换宏桥（当前在区间'+(lat.r_pb<=rpbLow?'下方':(lat.r_pb>=rpbHigh?'上方':'内'))+'）</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">两股收盘价与汇率 (CNY)</div>'+
+       '<div style="margin-top:6px">'+
+       '<div class="pair-row"><span>云铝股份 <span style="color:var(--muted);font-size:11.5px">000807.SZ</span></span><b>¥'+Number(lat.close_yl).toFixed(2)+'</b></div>'+
+       '<div class="pair-row"><span>中国宏桥 <span style="color:var(--muted);font-size:11.5px">01378.HK</span></span><b>HK$'+Number(lat.close_hq).toFixed(2)+'</b></div>'+
+       '<div class="pair-row"><span>HKD / CNY 汇率</span><b>'+Number(lat.fx).toFixed(4)+'</b></div>'+
+       '</div></div>';
+  h += '</div>';
+
+  // 3) 绩效对比表 + 合并净值与回撤图
+  const rgs = [["6m","近6月"],["1y","近1年"],["3y","近3年"],["all","全部("+String(d.start_date||"2018").slice(0,4)+"起)"]];
+  const perfRows = [
+    ["策略一：融合 E（去重版）", fe.stats||{}, true],
+    ["策略二：融合 C-阶梯（去重版）", fc.stats||{}, true],
+    ["单持云铝股份", bm.yl||{}, false],
+    ["单持中国宏桥（税后CNY）", bm.hq||{}, false],
+  ];
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">收益、回撤与绩效对比</span> <span class="s">区间 '+esc(d.start_date||"")+' ~ '+esc(d.end_date||"")+' · 人民币总收益 · 宏桥扣20%股息税 · 现金2% · 单边0.2%</span></div>'+
+       '<div class="ranges" style="margin:0">'+rgs.map(([k,lb])=>'<button class="rg'+(quantRange===k?' on':'')+'" data-qrg="'+k+'">'+lb+'</button>').join("")+'</div></div>';
+  h += '<div class="tbl-wrap" style="margin:6px 0 12px;border-radius:10px"><table><thead><tr><th>策略 / 基准</th><th>期末净值</th><th>累计收益</th><th>年化收益</th><th>年化波动</th><th>夏普(Rf=2%)</th><th>最大回撤</th><th>调仓</th></tr></thead><tbody>';
+  perfRows.forEach(([nm, st, hi])=>{
+    const sty = hi ? ' style="font-weight:700;background:#f7f9fc"' : '';
+    const tc = st.trade_count!=null ? (st.trade_count+"笔") : "—";
+    h += '<tr'+sty+'><td>'+esc(nm)+'</td><td>'+(st.end_nav!=null?st.end_nav.toFixed(3):"—")+'</td>'+
+         '<td class="'+(st.total_ret>=0?"up":"down")+'">'+qtFmtPct(st.total_ret,1)+'</td>'+
+         '<td class="'+(st.cagr>=0?"up":"down")+'">'+qtFmtPct(st.cagr,2)+'</td>'+
+         '<td>'+qtFmtPct(st.ann_vol,2,false)+'</td>'+
+         '<td>'+(st.sharpe_rf!=null?st.sharpe_rf.toFixed(3):"—")+'</td>'+
+         '<td class="down">'+qtFmtPct(st.max_dd,1)+'</td><td>'+tc+'</td></tr>';
+  });
+  h += '</tbody></table></div>';
+  h += '<div id="qtYlNav" class="qt-chart"></div>';
+  h += '<div style="font-size:13px;font-weight:600;color:var(--sec);margin:10px 2px 4px">历史动态回撤对比（融合 E vs 融合 C-阶梯）</div>';
+  h += '<div id="qtYlDd" class="qt-chart-sm"></div></div>';
+
+  // 4) 信号指标走势图（AH_10 vs 官方 HSAHP；avg_PB & R_pb）
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">宽基 AH_10 走势与官方 HSAHP 对照</span> <span class="s">虚线为官方恒生 AH 溢价指数参考；阈值 '+ahLow+' / '+ahMid+' / '+ahHigh+'</span></div></div><div id="qtYlAh" class="qt-chart-sm"></div></div>';
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">行业平均 PB（止盈阀）与 PB 比值 R_pb（轮动 C）</span> <span class="s">左轴 avg_PB (1.4 / 2.2 / 2.8) · 右轴 R_pb (1.3 / 2.4)</span></div></div><div id="qtYlPb" class="qt-chart-sm"></div></div>';
+
+  // 5) 可切换的换仓明细表
+  const curObj = quantYlTab==="fusion_c" ? fc : fe;
+  const curTrades = curObj.trades || [];
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">历史换仓明细（按时间倒序）</span></div>'+
+       '<div class="ranges" style="margin:0">'+
+       '<button class="rg'+(quantYlTab==="fusion_e"?" on":"")+'" data-qyltab="fusion_e">融合 E ('+((fe.trades||[]).length)+'笔)</button>'+
+       '<button class="rg'+(quantYlTab==="fusion_c"?" on":"")+'" data-qyltab="fusion_c">融合 C-阶梯 ('+((fc.trades||[]).length)+'笔)</button>'+
+       '</div></div>';
+  if(!curTrades.length){
+    h += '<div class="empty">暂无换仓记录</div>';
+  }else{
+    h += '<div class="tbl-wrap" style="margin-top:6px;border-radius:10px"><table><thead><tr><th>#</th><th>信号日(T-1)</th><th>成交日(T)</th><th>持仓变动</th><th>止盈阀</th><th>AH_10</th><th>R_pb</th><th>avg_PB</th><th>换手</th><th>扣费</th><th>成交后净值</th></tr></thead><tbody>';
+    curTrades.slice().reverse().forEach(t=>{
+      h += '<tr><td>'+t.trade_no+'</td><td>'+esc(t.signal_date)+'</td><td>'+esc(t.exec_date)+'</td>'+
+           '<td style="font-weight:600">'+esc(t.from_pos)+' → '+esc(t.to_pos)+'</td>'+
+           '<td>'+esc(t.valve)+'</td><td>'+Number(t.signal_ah10).toFixed(2)+'</td>'+
+           '<td>'+Number(t.signal_rpb).toFixed(3)+'</td><td>'+Number(t.signal_avg_pb).toFixed(3)+'</td>'+
+           '<td>'+(Number(t.turnover)*100).toFixed(1)+'%</td><td>'+Number(t.fee_pct).toFixed(2)+'%</td>'+
+           '<td>'+Number(t.nav_after).toFixed(4)+'</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  h += '</div>';
+
+  // 6) 折叠规则速查
+  h += '<details class="qt-rules"><summary>策略规则速查（融合 E & 融合 C-阶梯）</summary><ul>'+
+       '<li><b>模块 A（PB 阶梯止盈阀，共用）</b>：avg_PB ≤ '+pbFull.toFixed(2)+' → FULL(100%)；≥ '+pbCash.toFixed(2)+' → CASH(0%)；FULL 时 ≥ '+pbHalf.toFixed(2)+' 减半至 HALF(50%)；CASH 后必须跌破 '+pbFull.toFixed(2)+' 才重回 FULL。</li>'+
+       '<li><b>模块 B1（宽基 AH 引擎，7 蓝筹中位数 10 日均线）</b>：从 CASH 重进 FULL 时按 '+ahMid+' 中枢去重直选（≥'+ahMid+' 买宏桥，&lt;'+ahMid+' 买云铝）；常规迟滞切换：≤'+ahLow+' 切云铝，≥'+ahHigh+' 切宏桥。</li>'+
+       '<li><b>模块 B2（PB 相对估值引擎 · 轮动 C）</b>：R_pb = PB_云铝 ÷ PB_宏桥，≤'+rpbLow.toFixed(2)+' 切云铝，≥'+rpbHigh.toFixed(2)+' 切宏桥。</li>'+
+       '<li><b>仓位合成</b>：融合 E 仅用 W_AH（单压一只）；融合 C-阶梯用 0.5×W_AH + 0.5×W_PB（分歧时 50/50 平摊），再乘总仓位 E。严格 T-1 收盘出信号、T 日共同交易日收盘执行，防抖阈值 1%。</li>'+
+       '</ul></details>';
+
+  pane.innerHTML = h;
+  pane.querySelectorAll("[data-qrg]").forEach(btn=>{
+    btn.onclick = ()=>{ quantRange = btn.getAttribute("data-qrg"); renderQuantPane(); };
+  });
+  pane.querySelectorAll("[data-qyltab]").forEach(btn=>{
+    btn.onclick = ()=>{ quantYlTab = btn.getAttribute("data-qyltab"); renderQuantPane(); };
+  });
+  drawQuantYlHqCharts();
+}
+
+function drawQuantYlHqCharts(){
+  const d = quantData, cfg = d.cfg||{}, ser = d.series||{};
+  const datesAll = ser.dates || [];
+  if(!datesAll.length) return;
+  const sIdx = qtSliceStart(datesAll, quantRange);
+  const dates = datesAll.slice(sIdx);
+  const norm = arr => { const sl=(arr||[]).slice(sIdx), b=sl[0]||1; return sl.map(v=>Number((v/b).toFixed(4))); };
+
+  // 1) 净值对比
+  const elN = document.getElementById("qtYlNav");
+  if(elN){
+    const c = echarts.init(elN); quantCharts.push(c);
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["融合 E(去重)", "融合 C-阶梯", "单持云铝", "单持宏桥(税后CNY)"] },
+      grid: { left: 52, right: 24, top: 34, bottom: 52 },
+      tooltip: { trigger: "axis", formatter: ps => "<b>"+ps[0].axisValue+"</b><br>"+ps.map(p=>p.marker+p.seriesName+"：<b>"+Number(p.value).toFixed(3)+"</b>（"+qtFmtPct(Number(p.value)-1,1)+"）").join("<br>") },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: "#888" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 20, bottom: 6 }],
+      series: [
+        { name: "融合 E(去重)",     type: "line", data: norm(ser.nav_e),  showSymbol: false, lineStyle: { color: "#d43f3a", width: 2.3 }, itemStyle: { color: "#d43f3a" } },
+        { name: "融合 C-阶梯",      type: "line", data: norm(ser.nav_c),  showSymbol: false, lineStyle: { color: "#7c3aed", width: 2.0 }, itemStyle: { color: "#7c3aed" } },
+        { name: "单持云铝",         type: "line", data: norm(ser.nav_yl), showSymbol: false, lineStyle: { color: "#1f3050", width: 1.3 }, itemStyle: { color: "#1f3050" } },
+        { name: "单持宏桥(税后CNY)", type: "line", data: norm(ser.nav_hq), showSymbol: false, lineStyle: { color: "#2d8a8a", width: 1.3, type: "dashed" }, itemStyle: { color: "#2d8a8a" } }
+      ]
+    });
+  }
+
+  // 2) 回撤对比
+  const elDd = document.getElementById("qtYlDd");
+  if(elDd){
+    const c = echarts.init(elDd); quantCharts.push(c);
+    const ddE = (ser.dd_e||[]).slice(sIdx).map(v=>Number((v*100).toFixed(2)));
+    const ddC = (ser.dd_c||[]).slice(sIdx).map(v=>Number((v*100).toFixed(2)));
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["融合 E 回撤%", "融合 C-阶梯 回撤%"] },
+      grid: { left: 52, right: 24, top: 30, bottom: 28 },
+      tooltip: { trigger: "axis", formatter: ps => "<b>"+ps[0].axisValue+"</b><br>"+ps.map(p=>p.marker+p.seriesName+"：<b>"+Number(p.value).toFixed(2)+"%</b>").join("<br>") },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: { type: "value", max: 0, axisLabel: { color: "#888", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      series: [
+        { name: "融合 E 回撤%",     type: "line", data: ddE, showSymbol: false, lineStyle: { color: "#d43f3a", width: 1.6 }, areaStyle: { color: "rgba(212,63,58,0.10)" }, itemStyle: { color: "#d43f3a" } },
+        { name: "融合 C-阶梯 回撤%", type: "line", data: ddC, showSymbol: false, lineStyle: { color: "#7c3aed", width: 1.5, type: "dashed" }, itemStyle: { color: "#7c3aed" } }
+      ]
+    });
+  }
+
+  // 3) AH_10 vs 官方 HSAHP
+  const elAh = document.getElementById("qtYlAh");
+  if(elAh){
+    const c = echarts.init(elAh); quantCharts.push(c);
+    const ahLow = cfg.ah_low??120, ahMid = cfg.ah_mid??128, ahHigh = cfg.ah_high??136;
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["AH_10 (7蓝筹)", "AH_broad (当日)", "官方 HSAHP (参考)"] },
+      grid: { left: 48, right: 24, top: 30, bottom: 28 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: "#888" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      series: [
+        { name: "AH_10 (7蓝筹)", type: "line", data: (ser.ah_10||[]).slice(sIdx), showSymbol: false, lineStyle: { color: "#1f3050", width: 2 }, itemStyle: { color: "#1f3050" },
+          markLine: { symbol: "none", silent: true, data: [
+            { yAxis: ahHigh, lineStyle: { color: "#d43f3a", type: "dashed", width: 1.1 }, label: { formatter: "换宏桥 "+ahHigh, color: "#d43f3a", position: "insideEndTop", fontSize: 10.5 } },
+            { yAxis: ahMid,  lineStyle: { color: "#888",    type: "dotted", width: 1.0 }, label: { formatter: "中枢 "+ahMid,   color: "#666",    position: "insideEndTop", fontSize: 10.5 } },
+            { yAxis: ahLow,  lineStyle: { color: "#3a9d3a", type: "dashed", width: 1.1 }, label: { formatter: "换云铝 "+ahLow, color: "#3a9d3a", position: "insideEndBottom", fontSize: 10.5 } }
+          ] } },
+        { name: "AH_broad (当日)", type: "line", data: (ser.ah_broad||[]).slice(sIdx), showSymbol: false, lineStyle: { color: "#9aa7bd", width: 1 }, itemStyle: { color: "#9aa7bd" } },
+        { name: "官方 HSAHP (参考)", type: "line", data: (ser.hsahp||[]).slice(sIdx), showSymbol: false, connectNulls: true, lineStyle: { color: "#d97706", width: 1.4, type: "dashed" }, itemStyle: { color: "#d97706" } }
+      ]
+    });
+  }
+
+  // 4) avg_PB & R_pb
+  const elPb = document.getElementById("qtYlPb");
+  if(elPb){
+    const c = echarts.init(elPb); quantCharts.push(c);
+    const pbFull = cfg.pb_full??1.4, pbHalf = cfg.pb_half??2.2, pbCash = cfg.pb_cash??2.8;
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["行业平均 avg_PB (左)", "PB比值 R_pb (右)"] },
+      grid: { left: 48, right: 48, top: 30, bottom: 28 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: [
+        { type: "value", scale: true, axisLabel: { color: "#1f3050" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+        { type: "value", scale: true, axisLabel: { color: "#2d8a8a" }, splitLine: { show: false } }
+      ],
+      series: [
+        { name: "行业平均 avg_PB (左)", type: "line", yAxisIndex: 0, data: (ser.avg_pb||[]).slice(sIdx), showSymbol: false, lineStyle: { color: "#1f3050", width: 2 }, itemStyle: { color: "#1f3050" },
+          markLine: { symbol: "none", silent: true, data: [
+            { yAxis: pbCash, lineStyle: { color: "#d43f3a", type: "dashed", width: 1.1 }, label: { formatter: "清仓 "+pbCash, color: "#d43f3a", position: "insideEndTop", fontSize: 10.5 } },
+            { yAxis: pbHalf, lineStyle: { color: "#d97706", type: "dashed", width: 1.1 }, label: { formatter: "减半 "+pbHalf, color: "#b45309", position: "insideEndTop", fontSize: 10.5 } },
+            { yAxis: pbFull, lineStyle: { color: "#3a9d3a", type: "dashed", width: 1.1 }, label: { formatter: "满仓 "+pbFull, color: "#3a9d3a", position: "insideEndBottom", fontSize: 10.5 } }
+          ] } },
+        { name: "PB比值 R_pb (右)", type: "line", yAxisIndex: 1, data: (ser.r_pb||[]).slice(sIdx), showSymbol: false, lineStyle: { color: "#2d8a8a", width: 1.5, type: "dashed" }, itemStyle: { color: "#2d8a8a" } }
+      ]
     });
   }
 }
