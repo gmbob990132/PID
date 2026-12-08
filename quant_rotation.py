@@ -57,8 +57,8 @@ DEFAULT_PAIR = {
     "name_a": "中芯国际",
     "code_b": "01347.HK",
     "name_b": "华虹半导体",
-    "th_low": 0.82,
-    "th_mid": 1.07,
+    "th_low": 0.8,
+    "th_mid": 1.05,
     "th_high": 1.30,
     "ma_window": 10,
     "one_way_fee": 0.0020,  # 单边 0.20%，双边 0.40%
