@@ -29,6 +29,7 @@ jobs:
         run: |
           python3 quant_rotation.py --selftest
           python3 quant_yl_hq.py --selftest
+          python3 quant_sm_sh.py --selftest
       - name: 策略1 · 中芯国际H / 华虹半导体H 轮动
         env:
           LIXINGER_TOKEN: ${{ secrets.LIXINGER_TOKEN }}
@@ -50,6 +51,17 @@ jobs:
             --summary-md /tmp/quant_yl_hq.md
           echo "" >> "$GITHUB_STEP_SUMMARY"
           cat /tmp/quant_yl_hq.md >> "$GITHUB_STEP_SUMMARY"
+      - name: 策略3 · 陕西煤业 / 中国神华 三股择一 + 均股息率阀
+        env:
+          LIXINGER_TOKEN: ${{ secrets.LIXINGER_TOKEN }}
+        run: |
+          EXTRA=""
+          if [ "${{ inputs.full_refresh }}" = "true" ]; then EXTRA="--full-refresh"; fi
+          python3 quant_sm_sh.py --backtest $EXTRA \
+            --export quant_api/sm_sh.json \
+            --summary-md /tmp/quant_sm_sh.md
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/quant_sm_sh.md >> "$GITHUB_STEP_SUMMARY"
       - name: 提交数据（无变化则跳过）
         run: |
           git config user.name  "github-actions"
