@@ -57,7 +57,7 @@ DEFAULT_PAIR = {
     "name_a": "中芯国际",
     "code_b": "01347.HK",
     "name_b": "华虹半导体",
-    "th_low": 0.8,
+    "th_low": 0.80,
     "th_mid": 1.05,
     "th_high": 1.30,
     "ma_window": 10,
@@ -361,9 +361,12 @@ def run_rotation_backtest(
     init_tier=None,
     init_safety_dir=None,
     init_target_tier=None,
+    use_ma=True,
 ):
     """
-    运行 PB 比值两步走轮动策略与净值回测。
+    运行 PB 比值轮动策略与净值回测。
+      use_ma=True : 两步走（估值越线拉保险栓 + 次日起 MA10 拐头触发）
+      use_ma=False: 纯阈值对照版（估值越线当日收盘即发信号，T+1 收盘成交，不含 MA10 过滤）
 
     df_raw 需包含列：trade_date, close_a, vol_a, pb_a, close_b, vol_b, pb_b
     """
@@ -496,45 +499,63 @@ def run_rotation_backtest(
         elif safety_dir is None:
             armed_date_str = None
 
-        # ---------- 第一步：估值越线 → 拉保险栓（或跳级 / 反向击穿覆盖） ----------
-        # 若今天刚完成调仓，按新档位重新开始等待（也可在同日检查是否直接跨档，这里按收盘 R 正常检查）
-        prev_dir = safety_dir
-        prev_target = target_tier
-
-        if tier == 0:
-            if r_val >= th_high:
-                if safety_dir != "up":
-                    safety_dir, target_tier, armed_idx, armed_date_str = "up", 2, i, d
-                else:
-                    target_tier = 2  # 跳级升级为档位 2
-            elif r_val >= th_mid:
-                if safety_dir != "up":
-                    safety_dir, target_tier, armed_idx, armed_date_str = "up", 1, i, d
-        elif tier == 1:
-            if r_val >= th_high:
-                if safety_dir != "up":
-                    # 新拉向上保险栓（若此前有向下保险栓，反向击穿直接覆盖）
-                    safety_dir, target_tier, armed_idx, armed_date_str = "up", 2, i, d
-            elif r_val <= th_low:
-                if safety_dir != "down":
-                    # 新拉向下保险栓（若此前有向上保险栓，反向击穿直接覆盖）
-                    safety_dir, target_tier, armed_idx, armed_date_str = "down", 0, i, d
-        elif tier == 2:
-            if r_val <= th_low:
-                if safety_dir != "down":
-                    safety_dir, target_tier, armed_idx, armed_date_str = "down", 0, i, d
-                else:
-                    target_tier = 0  # 跳级升级为档位 0
-            elif r_val <= th_mid:
-                if safety_dir != "down":
-                    safety_dir, target_tier, armed_idx, armed_date_str = "down", 1, i, d
-
-        # ---------- 第二步：均线拐头 → 扣动扳机（严格要求 i > armed_idx，即次日起才检查） ----------
+        # ---------- 第一步 & 第二步：信号判定 ----------
         signal_today = False
-        if safety_dir is not None and armed_idx is not None and i > armed_idx:
-            if safety_dir == "up" and r_val < ma_val:
-                signal_today = True
-            elif safety_dir == "down" and r_val > ma_val:
+        if use_ma:
+            # 第一步：估值越线 → 拉保险栓（或跳级 / 反向击穿覆盖）
+            if tier == 0:
+                if r_val >= th_high:
+                    if safety_dir != "up":
+                        safety_dir, target_tier, armed_idx, armed_date_str = "up", 2, i, d
+                    else:
+                        target_tier = 2  # 跳级升级为档位 2
+                elif r_val >= th_mid:
+                    if safety_dir != "up":
+                        safety_dir, target_tier, armed_idx, armed_date_str = "up", 1, i, d
+            elif tier == 1:
+                if r_val >= th_high:
+                    if safety_dir != "up":
+                        safety_dir, target_tier, armed_idx, armed_date_str = "up", 2, i, d
+                elif r_val <= th_low:
+                    if safety_dir != "down":
+                        safety_dir, target_tier, armed_idx, armed_date_str = "down", 0, i, d
+            elif tier == 2:
+                if r_val <= th_low:
+                    if safety_dir != "down":
+                        safety_dir, target_tier, armed_idx, armed_date_str = "down", 0, i, d
+                    else:
+                        target_tier = 0  # 跳级升级为档位 0
+                elif r_val <= th_mid:
+                    if safety_dir != "down":
+                        safety_dir, target_tier, armed_idx, armed_date_str = "down", 1, i, d
+
+            # 第二步：均线拐头 → 扣动扳机（严格要求 i > armed_idx，即次日起才检查）
+            if safety_dir is not None and armed_idx is not None and i > armed_idx:
+                if safety_dir == "up" and r_val < ma_val:
+                    signal_today = True
+                elif safety_dir == "down" and r_val > ma_val:
+                    signal_today = True
+        else:
+            # 纯阈值对照版（无 MA10）：估值越线当日收盘即发出换仓信号，T+1 收盘成交
+            direct_target = None
+            if tier == 0:
+                if r_val >= th_high:
+                    direct_target = 2
+                elif r_val >= th_mid:
+                    direct_target = 1
+            elif tier == 1:
+                if r_val >= th_high:
+                    direct_target = 2
+                elif r_val <= th_low:
+                    direct_target = 0
+            elif tier == 2:
+                if r_val <= th_low:
+                    direct_target = 0
+                elif r_val <= th_mid:
+                    direct_target = 1
+            if direct_target is not None:
+                target_tier = direct_target
+                armed_date_str = d
                 signal_today = True
 
         if signal_today:
@@ -640,6 +661,16 @@ def compute_metrics(res_df, trades):
     }
 
 
+def attach_no_ma_baseline(res, df_raw):
+    """附带不含 MA10 因子的纯阈值对照回测结果，便于直接对比 MA10 过滤的增益。"""
+    res_no_ma = run_rotation_backtest(df_raw, cfg=res["cfg"], use_ma=False)
+    st = {**res_no_ma["metrics"]["strategy"], "trade_count": res_no_ma["metrics"]["trade_count"]}
+    res["metrics"]["no_ma"] = st
+    res["no_ma_nav"] = res_no_ma["daily"]["nav"].tolist()
+    res["no_ma_trades"] = res_no_ma["trades"]
+    return res
+
+
 def print_report(result):
     m = result["metrics"]
     cfg = result["cfg"]
@@ -655,12 +686,15 @@ def print_report(result):
     print("-" * 76)
     hdr = f"{'组合':<18} {'期末净值':>9} {'累计收益':>10} {'年化(日历)':>10} {'年化波动':>9} {'夏普(算术)':>10} {'夏普(CAGR)':>10} {'最大回撤':>9}"
     print(hdr)
-    for label, st in [
-        ("轮动策略(扣费)", s),
+    rows_show = [("轮动策略(含MA10)", s)]
+    if m.get("no_ma"):
+        rows_show.append((f"纯阈值(无MA10,{m['no_ma']['trade_count']}笔)", m["no_ma"]))
+    rows_show += [
         (f"单持{cfg['name_a']}", ba),
         (f"单持{cfg['name_b']}", bb),
         ("50:50持有", b50),
-    ]:
+    ]
+    for label, st in rows_show:
         print(
             f"{label:<16} {st['end_nav']:>9.3f} {st['total_ret']*100:>9.2f}% "
             f"{st['cagr_cal']*100:>9.2f}% {st['ann_vol']*100:>8.2f}% "
@@ -738,7 +772,9 @@ def run_selftest():
     assert t2["signal_date"] == dates[17], f"应次日 {dates[17]} 触发，实际 {t2['signal_date']}"
     assert t2["from_tier"] == 1 and t2["to_tier"] == 0
 
-    # 校验最新状态无 NaN，且 export_json / write_summary_md 在无警戒状态下正常运行
+    # 校验最新状态无 NaN，且附带无 MA10 对照并导出无报错
+    attach_no_ma_baseline(res, df)
+    assert res["metrics"].get("no_ma") is not None and len(res["no_ma_nav"]) == len(res["daily"])
     assert res["latest"]["safety_dir"] is None, f"预期末尾无警戒，实际 {res['latest']['safety_dir']!r}"
     assert res["latest"]["target_tier"] is None, f"预期末尾 target_tier 为 None，实际 {res['latest']['target_tier']!r}"
     import tempfile
@@ -746,7 +782,7 @@ def run_selftest():
         export_json(res, os.path.join(td, "smic_hh.json"))
         write_summary_md(res, os.path.join(td, "summary.md"))
 
-    print("[selftest] 全部边界规则校验通过 ✓（保险栓保留、停牌跳过与顺延、反向覆盖、次日拐头、费用实扣、导出无 NaN）")
+    print("[selftest] 全部边界规则校验通过 ✓（保险栓保留、停牌跳过与顺延、反向覆盖、次日拐头、费用实扣、无MA10对照、导出无 NaN）")
 
 
 def export_json(result, out_path):
@@ -754,6 +790,21 @@ def export_json(result, out_path):
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     df = result["daily"]
     lat = result["latest"]
+    series_obj = {
+        "dates": df["trade_date"].tolist(),
+        "r": [round(float(x), 4) for x in df["r"]],
+        "ma10": [round(float(x), 4) for x in df["ma10"]],
+        "pb_a": [round(float(x), 4) for x in df["pb_a"]],
+        "pb_b": [round(float(x), 4) for x in df["pb_b"]],
+        "close_a": [round(float(x), 4) for x in df["close_a"]],
+        "close_b": [round(float(x), 4) for x in df["close_b"]],
+        "tier": [int(x) for x in df["tier"]],
+        "nav": [round(float(x), 4) for x in df["nav"]],
+        "nav_a": [round(float(x), 4) for x in df["nav_a"]],
+        "nav_b": [round(float(x), 4) for x in df["nav_b"]],
+    }
+    if result.get("no_ma_nav"):
+        series_obj["nav_no_ma"] = [round(float(x), 4) for x in result["no_ma_nav"]]
     payload = {
         "updated_at": datetime.now(CN_TZ).isoformat(timespec="seconds"),
         "cfg": result["cfg"],
@@ -770,22 +821,12 @@ def export_json(result, out_path):
             "tier_label": TIER_LABELS[int(lat["tier"])],
             "safety_dir": lat["safety_dir"],
             "target_tier": int(lat["target_tier"]) if lat["target_tier"] is not None else None,
+            "armed_date": lat.get("armed_date"),
             "pending_next_day": lat["pending_next_day"],
         },
         "trades": result["trades"],
-        "series": {
-            "dates": df["trade_date"].tolist(),
-            "r": [round(float(x), 4) for x in df["r"]],
-            "ma10": [round(float(x), 4) for x in df["ma10"]],
-            "pb_a": [round(float(x), 4) for x in df["pb_a"]],
-            "pb_b": [round(float(x), 4) for x in df["pb_b"]],
-            "close_a": [round(float(x), 4) for x in df["close_a"]],
-            "close_b": [round(float(x), 4) for x in df["close_b"]],
-            "tier": [int(x) for x in df["tier"]],
-            "nav": [round(float(x), 4) for x in df["nav"]],
-            "nav_a": [round(float(x), 4) for x in df["nav_a"]],
-            "nav_b": [round(float(x), 4) for x in df["nav_b"]],
-        },
+        "trades_no_ma": result.get("no_ma_trades", []),
+        "series": series_obj,
     }
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
@@ -815,12 +856,15 @@ def write_summary_md(result, md_path):
         "| 组合 | 期末净值 | 累计收益 | 年化(日历) | 年化波动 | 夏普(算术) | 夏普(CAGR) | 最大回撤 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for label, st in [
-        ("**轮动策略(扣费)**", m["strategy"]),
+    md_rows = [("**轮动策略(含MA10)**", m["strategy"])]
+    if m.get("no_ma"):
+        md_rows.append((f"纯阈值(无MA10，{m['no_ma']['trade_count']}笔)", m["no_ma"]))
+    md_rows += [
         (f"单持{cfg['name_a']}", m["bench_a"]),
         (f"单持{cfg['name_b']}", m["bench_b"]),
         ("50:50持有", m["bench_5050"]),
-    ]:
+    ]
+    for label, st in md_rows:
         lines.append(
             f"| {label} | {st['end_nav']:.3f} | {st['total_ret']*100:.2f}% | {st['cagr_cal']*100:.2f}% | "
             f"{st['ann_vol']*100:.2f}% | {st['sharpe_arith']:.3f} | {st['sharpe_cagr']:.3f} | {st['max_dd']*100:.2f}% |"
@@ -864,6 +908,7 @@ def main():
             sync_data(conn, cfg, pb_source=args.pb_source, full_refresh=args.full_refresh)
         df = load_pair_from_db(conn, cfg["code_a"], cfg["code_b"])
         res = run_rotation_backtest(df, cfg=cfg)
+        attach_no_ma_baseline(res, df)
         print_report(res)
         if args.export:
             export_json(res, args.export)
