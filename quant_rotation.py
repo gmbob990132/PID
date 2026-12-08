@@ -572,8 +572,16 @@ def run_rotation_backtest(
 
     res_df = pd.DataFrame(daily_records)
     metrics = compute_metrics(res_df, trades)
-    latest = res_df.iloc[-1].to_dict()
-    latest["pending_next_day"] = pending
+    # 直接从状态机变量构造最新状态，避免 pandas DataFrame 把 None 转成 float NaN
+    last_rec = daily_records[-1]
+    latest = {
+        **last_rec,
+        "tier": int(tier),
+        "safety_dir": safety_dir,
+        "target_tier": int(target_tier) if target_tier is not None else None,
+        "armed_date": armed_date_str,
+        "pending_next_day": pending,
+    }
     return {
         "cfg": cfg,
         "daily": res_df,
@@ -730,7 +738,15 @@ def run_selftest():
     assert t2["signal_date"] == dates[17], f"应次日 {dates[17]} 触发，实际 {t2['signal_date']}"
     assert t2["from_tier"] == 1 and t2["to_tier"] == 0
 
-    print("[selftest] 全部边界规则校验通过 ✓（保险栓保留、停牌跳过与顺延、反向覆盖、次日拐头、费用实扣）")
+    # 校验最新状态无 NaN，且 export_json / write_summary_md 在无警戒状态下正常运行
+    assert res["latest"]["safety_dir"] is None, f"预期末尾无警戒，实际 {res['latest']['safety_dir']!r}"
+    assert res["latest"]["target_tier"] is None, f"预期末尾 target_tier 为 None，实际 {res['latest']['target_tier']!r}"
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        export_json(res, os.path.join(td, "smic_hh.json"))
+        write_summary_md(res, os.path.join(td, "summary.md"))
+
+    print("[selftest] 全部边界规则校验通过 ✓（保险栓保留、停牌跳过与顺延、反向覆盖、次日拐头、费用实扣、导出无 NaN）")
 
 
 def export_json(result, out_path):
