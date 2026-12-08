@@ -309,26 +309,76 @@ def fetch_fx_hkdcny(start_date="2017-10-01", end_date=None):
     return pd.DataFrame(rows)
 
 
-def fetch_hk_dividends_yahoo(yahoo_sym="1378.HK"):
-    """通过 Yahoo Finance 拉取港股历史现金分红除息日与每股派息（港币）。"""
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_sym}?period1=1483228800&period2=1900000000&interval=1d&events=div"
-    req = Request(url, headers={"User-Agent": UA})
-    with urlopen(req, timeout=25) as r:
-        data = json.loads(r.read().decode("utf-8"))
-    res = (data.get("chart") or {}).get("result") or []
-    if not res:
-        raise RuntimeError(f"Yahoo Finance 未返回 {yahoo_sym} 分红数据")
-    divs = ((res[0].get("events") or {}).get("dividends") or {})
+# 中国宏桥 (01378.HK) 2018–2026 已确认历史现金分红除息日与每股派息（港币），作为离线/限流兜底种子
+HONGQIAO_DIV_SEED = [
+    ("2018-01-29", 0.47), ("2018-06-01", 0.20), ("2019-06-05", 0.24),
+    ("2020-06-04", 0.34), ("2020-11-05", 0.15), ("2021-06-03", 0.50),
+    ("2021-11-04", 0.45), ("2022-05-23", 0.60), ("2022-11-10", 0.41),
+    ("2023-05-23", 0.10), ("2023-11-16", 0.34), ("2024-05-22", 0.29),
+    ("2024-11-14", 0.59), ("2025-05-21", 1.02), ("2026-05-22", 1.65),
+]
+
+
+def fetch_hk_dividends_lixinger(bare_code="01378", start_date="2017-10-01", end_date=None, token=None):
+    """从理杏仁拉取港股历史现金分红（不触发 Yahoo 429 限流）。"""
+    tok = token or os.environ.get("LIXINGER_TOKEN")
+    if not tok:
+        raise RuntimeError("未设置 LIXINGER_TOKEN")
+    url = "https://open.lixinger.com/api/hk/company/dividend"
+    headers = {"Content-Type": "application/json", "Accept-Encoding": "gzip", "User-Agent": UA}
+    ed = end_date or datetime.now(CN_TZ).strftime("%Y-%m-%d")
+    body = {"token": tok, "stockCode": bare_code, "startDate": start_date, "endDate": ed}
+    req = Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+    with urlopen(req, timeout=25) as resp:
+        raw = resp.read()
+        if resp.headers.get("Content-Encoding") == "gzip":
+            raw = gzip.decompress(raw)
+        res = json.loads(raw.decode("utf-8"))
+    if res.get("code") != 1:
+        raise RuntimeError(f"理杏仁分红接口返回错误: {res}")
     out = []
-    for item in divs.values():
-        ts = item.get("date")
-        amt = item.get("amount")
-        if ts is not None and amt is not None and float(amt) > 0:
-            # 港股除息日按香港时间 (UTC+8) 转换
-            d_str = datetime.fromtimestamp(int(ts), tz=CN_TZ).strftime("%Y-%m-%d")
-            out.append((d_str, float(amt)))
+    for item in res.get("data") or []:
+        d_raw = item.get("exDate") or item.get("exDividendDate") or item.get("date") or ""
+        d_str = str(d_raw)[:10]
+        amt = item.get("dividend")
+        if amt is None:
+            amt = item.get("cashDividend")
+        if d_str and amt is not None:
+            try:
+                v = float(amt)
+                if v > 0:
+                    out.append((d_str, v))
+            except (TypeError, ValueError):
+                pass
     out.sort()
     return out
+
+
+def fetch_hk_dividends_yahoo(yahoo_sym="1378.HK"):
+    """通过 Yahoo Finance 拉取港股历史现金分红（备用源，兼容 query2/query1）。"""
+    last_err = None
+    for host in ("query2.finance.yahoo.com", "query1.finance.yahoo.com"):
+        try:
+            url = f"https://{host}/v8/finance/chart/{yahoo_sym}?period1=1483228800&period2=1900000000&interval=1d&events=div"
+            req = Request(url, headers={"User-Agent": UA})
+            with urlopen(req, timeout=20) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            res = (data.get("chart") or {}).get("result") or []
+            if not res:
+                raise RuntimeError(f"Yahoo Finance 未返回 {yahoo_sym} 分红数据")
+            divs = ((res[0].get("events") or {}).get("dividends") or {})
+            out = []
+            for item in divs.values():
+                ts = item.get("date")
+                amt = item.get("amount")
+                if ts is not None and amt is not None and float(amt) > 0:
+                    d_str = datetime.fromtimestamp(int(ts), tz=CN_TZ).strftime("%Y-%m-%d")
+                    out.append((d_str, float(amt)))
+            out.sort()
+            return out
+        except Exception as e:
+            last_err = e
+    raise last_err
 
 
 def fetch_hsahp_em(start_date="20171001"):
@@ -369,11 +419,25 @@ def sync_all(conn, full_refresh=False):
     upsert_prices(conn, "hk01378", df_hq)
     print(f"       入库 {len(df_hq)} 条 ({df_hq['trade_date'].iloc[0]} ~ {df_hq['trade_date'].iloc[-1]})")
 
-    # 2. 宏桥现金分红（Yahoo Finance）
-    print("[分红] 拉取中国宏桥 (1378.HK) 历史现金分红...")
-    divs = fetch_hk_dividends_yahoo("1378.HK")
-    upsert_div(conn, "hk01378", divs)
-    print(f"       入库 {len(divs)} 次分红（最新 {divs[-1] if divs else '无'}）")
+    # 2. 宏桥现金分红（先写入已确认种子，再尝试理杏仁 → Yahoo 增量更新，绝不因限流中断）
+    upsert_div(conn, "hk01378", HONGQIAO_DIV_SEED)
+    print("[分红] 拉取中国宏桥 (01378.HK) 历史现金分红...")
+    div_ok = False
+    for name_src, fn in [
+        ("理杏仁", lambda: fetch_hk_dividends_lixinger("01378", start_date=start_all)),
+        ("Yahoo", lambda: fetch_hk_dividends_yahoo("1378.HK")),
+    ]:
+        try:
+            divs = fn()
+            if divs:
+                upsert_div(conn, "hk01378", divs)
+                print(f"       [{name_src}] 入库 {len(divs)} 次分红（最新 {divs[-1]}）")
+                div_ok = True
+                break
+        except Exception as e:
+            print(f"       [{name_src}] 分红拉取失败：{type(e).__name__}: {e}")
+    if not div_ok:
+        print(f"       [兜底] 使用已确认历史分红种子（共 {len(HONGQIAO_DIV_SEED)} 次，最新 {HONGQIAO_DIV_SEED[-1]}）")
 
     # 3. 7 只核心 A+H 蓝筹不复权日线（已有历史时仅补近 60 天）
     print("[蓝筹] 拉取 7 只核心 A+H 蓝筹不复权收盘价...")
