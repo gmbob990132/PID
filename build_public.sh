@@ -15,6 +15,7 @@ if grep -q 'textContent="技术指标分析"' dist/index.html; then echo "错误
 sed -i '/const tz=document.createElement/,/bar.appendChild(tz);/d' dist/index.html
 if grep -q 'textContent="T助手"' dist/index.html; then echo "错误：T助手按钮没有删干净" >&2; exit 1; fi
 if ls dist | grep -q '^t_api'; then echo "错误：dist 里混进了 t_api 目录" >&2; exit 1; fi
+if ls dist | grep -q '^quant'; then echo "错误：dist 里混进了 quant 目录" >&2; exit 1; fi
 if ls dist | grep -q '^tech'; then echo "错误：dist 里混进了 tech 目录" >&2; exit 1; fi
 touch dist/.nojekyll
 echo "公开版已生成：dist/（$(du -sh dist | cut -f1)）"
