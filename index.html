@@ -169,6 +169,7 @@
   .qt-alloc{display:flex;height:8px;border-radius:999px;overflow:hidden;background:#e8e6df;margin:8px 0 6px}
   .qt-alloc .a{background:var(--navy)}
   .qt-alloc .b{background:#2d8a8a}
+  .qt-alloc .d{background:#d97706}
   .qt-alloc .c{background:#c9c5ba}
   .qt-dual{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
   @media (max-width:780px){.qt-dual{grid-template-columns:1fr}}
@@ -2526,8 +2527,9 @@ function tzHelpHtml(){
 const QUANT_STRATEGIES = [
   { id: "smic_hh", name: "中芯/华虹轮动", file: "quant_api/smic_hh.json" },
   { id: "yl_hq",   name: "云铝/宏桥轮动", file: "quant_api/yl_hq.json" },
+  { id: "sm_sh",   name: "陕煤/神华轮动", file: "quant_api/sm_sh.json" },
 ];
-let quantSub = "smic_hh", quantData = null, quantErr = "", quantRange = "all", quantCharts = [], quantYlTab = "fusion_e";
+let quantSub = "smic_hh", quantData = null, quantErr = "", quantRange = "all", quantCharts = [], quantYlTab = "fusion_e", quantSmTab = "aggressive";
 
 function quantDispose(){
   quantCharts.forEach(c=>{ try{ c && c.dispose && c.dispose(); }catch(e){} });
@@ -2590,6 +2592,7 @@ function renderQuantPane(){
     return;
   }
   if(quantSub === "yl_hq"){ renderQuantYlHq(pane); return; }
+  if(quantSub === "sm_sh"){ renderQuantSmSh(pane); return; }
   const d = quantData, cfg = d.cfg||{}, lat = d.latest||{}, m = d.metrics||{}, ser = d.series||{};
   const trades = d.trades || [];
   const tier = Number(lat.tier||0);
@@ -3075,6 +3078,243 @@ function drawQuantYlHqCharts(){
             { yAxis: pbFull, lineStyle: { color: "#3a9d3a", type: "dashed", width: 1.1 }, label: { formatter: "满仓 "+pbFull, color: "#3a9d3a", position: "insideEndBottom", fontSize: 10.5 } }
           ] } },
         { name: "PB比值 R_pb (右)", type: "line", yAxisIndex: 1, data: (ser.r_pb||[]).slice(sIdx), showSymbol: false, lineStyle: { color: "#2d8a8a", width: 1.5, type: "dashed" }, itemStyle: { color: "#2d8a8a" } }
+      ]
+    });
+  }
+}
+
+function renderQuantSmSh(pane){
+  const d = quantData, cfg = d.cfg||{}, lat = d.latest||{}, sts = d.strategies||{}, bm = d.benchmarks||{}, ser = d.series||{};
+  const agg = sts.aggressive||{}, std = sts.steady||{}, nov = sts.no_valve||{};
+  const updTxt = (d.updated_at||"").replace("T"," ").slice(0,16);
+  const rpbL = cfg.rpb_low??1.18, rpbH = cfg.rpb_high??1.46;
+  const ahL = cfg.ah_low??122, ahH = cfg.ah_high??142;
+  const dyCash = cfg.dy_cash??3.8, dyHalf = cfg.dy_half??4.5, dyFull = cfg.dy_full??6.5;
+
+  let h = '<div class="qt-head"><span class="t">'+esc(cfg.name||"陕西煤业 / 中国神华 三股择一 + 均股息率阀")+'</span><span class="upd">最新共同交易日 '+esc(lat.trade_date||"—")+' · 更新于 '+esc(updTxt||"—")+'</span></div>';
+
+  // 1) 并排两套子版本当前状态卡片
+  h += '<div class="qt-dual">';
+  [["aggressive", agg, "子版本 1 · 激进避险版（阶梯清仓 E）", "均股息率 ≤4.5% 减半 / ≤3.8% 清仓 / ≥6.5% 满仓"],
+   ["steady",     std, "子版本 2 · 防踏空稳健版（减半阀）",   "均股息率 ≤4.5% 减半 / ≥6.5% 满仓（永不清仓）"]].forEach(([key, obj, title, desc])=>{
+    const st = obj.state||{}, w = st.current_weights||[0,0,0,1];
+    const pSm = Math.round((w[0]||0)*100), pSha = Math.round((w[1]||0)*100), pShh = Math.round((w[2]||0)*100), pCa = Math.round((w[3]||0)*100);
+    const act = !!st.will_rebal_tomorrow;
+    const badgeCls = act ? "act" : "ok";
+    const badgeTxt = act ? ("明日调仓 → "+st.next_pos) : "明日维持不变";
+    const v = st.valve || "FULL";
+    let bufDy = "";
+    if(v==="FULL") bufDy = "距 4.50% 减半线 "+(lat.avg_dy_10 - dyHalf >= 0 ? "+" : "")+(lat.avg_dy_10 - dyHalf).toFixed(2)+"pp";
+    else if(v==="HALF" && key==="aggressive") bufDy = "距 3.80% 清仓("+((lat.avg_dy_10-dyCash)>=0?"+":"")+(lat.avg_dy_10-dyCash).toFixed(2)+"pp) · 距 6.50% 满仓("+(lat.avg_dy_10-dyFull).toFixed(2)+"pp)";
+    else bufDy = "距 6.50% 满仓线 "+(lat.avg_dy_10 - dyFull).toFixed(2)+"pp";
+    const bufComp = st.comp==="SM" ? ("距 R_pb≥"+rpbH.toFixed(2)+" 换神华 "+(lat.r_pb_10-rpbH).toFixed(3)) : ("距 R_pb≤"+rpbL.toFixed(2)+" 换陕煤 +"+(lat.r_pb_10-rpbL).toFixed(3));
+    const bufMkt = st.market==="SH_A" ? ("神华后台: A股(距≥"+ahH+" 换H "+(lat.ah_sh_10-ahH).toFixed(1)+")") : ("神华后台: H股(距≤"+ahL+" 换A +"+(lat.ah_sh_10-ahL).toFixed(1)+")");
+
+    h += '<div class="qt-strat-card'+(act?" act":"")+'">'+
+      '<div class="qt-strat-top"><div><div class="nm">'+esc(title)+'</div><div style="font-size:12px;color:var(--muted)">'+esc(desc)+'</div></div>'+
+      '<span class="qt-badge '+badgeCls+'">'+esc(badgeTxt)+'</span></div>'+
+      '<div style="font-size:20px;font-weight:700;margin:6px 0 2px">'+esc(st.current_pos||"—")+' <span style="font-size:12.5px;font-weight:500;color:var(--sec)">[阀: '+esc(v)+']</span></div>'+
+      '<div class="qt-alloc"><div class="a" style="width:'+pSm+'%"></div><div class="b" style="width:'+pSha+'%"></div><div class="d" style="width:'+pShh+'%"></div><div class="c" style="width:'+pCa+'%"></div></div>'+
+      '<div style="font-size:12px;color:var(--sec);line-height:1.6">陕煤 '+pSm+'% ｜ 神华A '+pSha+'% ｜ 神华H '+pShh+'% ｜ 现金 '+pCa+'%<br>'+
+      '股息阀缓冲：'+esc(bufDy)+'<br>'+esc(bufComp)+' ｜ '+esc(bufMkt)+'</div></div>';
+  });
+  h += '</div>';
+
+  // 2) 4 张核心输入指标卡
+  h += '<div class="qt-cards">';
+  h += '<div class="qt-card"><div class="nm">相对估值比值 (R_pb_10)</div>'+
+       '<div class="val">'+Number(lat.r_pb_10).toFixed(3)+'</div>'+
+       '<div class="meta">当日 R_pb：<b>'+Number(lat.r_pb).toFixed(3)+'</b>（陕煤 '+Number(lat.pb_sm).toFixed(2)+' ÷ 神华A '+Number(lat.pb_sha).toFixed(2)+'）<br>迟滞带：≤'+rpbL.toFixed(2)+' 换陕煤 / ≥'+rpbH.toFixed(2)+' 换神华</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">神华 AH 溢价 (AH_sh_10)</div>'+
+       '<div class="val">'+Number(lat.ah_sh_10).toFixed(2)+'</div>'+
+       '<div class="meta">当日 AH_sh：<b>'+Number(lat.ah_sh).toFixed(2)+'</b>（不复权价折算）<br>迟滞带：≤'+ahL+' 换A股 / ≥'+ahH+' 换H股</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">两股平均股息率 (avg_DY_10)</div>'+
+       '<div class="val">'+Number(lat.avg_dy_10).toFixed(2)+'%</div>'+
+       '<div class="meta">当日均值 <b>'+Number(lat.avg_dy).toFixed(2)+'%</b>（陕煤 '+Number(lat.dy_sm).toFixed(2)+'% / 神华A '+Number(lat.dy_sha).toFixed(2)+'%）<br>阈值：≤'+dyCash.toFixed(1)+'%清 / ≤'+dyHalf.toFixed(1)+'%半 / ≥'+dyFull.toFixed(1)+'%满</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">三股收盘价与汇率 (不复权)</div>'+
+       '<div style="margin-top:6px">'+
+       '<div class="pair-row"><span>陕西煤业 <span style="color:var(--muted);font-size:11.5px">601225.SH</span></span><b>¥'+Number(lat.close_sm).toFixed(2)+'</b></div>'+
+       '<div class="pair-row"><span>中国神华A <span style="color:var(--muted);font-size:11.5px">601088.SH</span></span><b>¥'+Number(lat.close_sha).toFixed(2)+'</b></div>'+
+       '<div class="pair-row"><span>中国神华H <span style="color:var(--muted);font-size:11.5px">01088.HK</span></span><b>HK$'+Number(lat.close_shh).toFixed(2)+' · FX '+Number(lat.fx).toFixed(4)+'</b></div>'+
+       '</div></div>';
+  h += '</div>';
+
+  // 3) 绩效对比表 + 合并净值与回撤图
+  const rgs = [["6m","近6月"],["1y","近1年"],["3y","近3年"],["all","全部("+String(d.start_date||"2018").slice(0,4)+"起)"]];
+  const perfRows = [
+    ["激进避险版（阶梯清仓 E）", agg.stats||{}, true],
+    ["防踏空稳健版（减半阀）",   std.stats||{}, true],
+    ["对照基准（无阀三股择一）", nov.stats||{}, false],
+    ["单持陕西煤业",             bm.sm||{},     false],
+    ["单持中国神华A",            bm.sha||{},    false],
+    ["单持中国神华H（税后CNY）", bm.shh||{},    false],
+  ];
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">收益、回撤与绩效对比</span> <span class="s">区间 '+esc(d.start_date||"")+' ~ '+esc(d.end_date||"")+' · A股单边0.12% / 港股通0.20% · 神华H扣20%红利税 · 现金2%</span></div>'+
+       '<div class="ranges" style="margin:0">'+rgs.map(([k,lb])=>'<button class="rg'+(quantRange===k?' on':'')+'" data-qrg="'+k+'">'+lb+'</button>').join("")+'</div></div>';
+  h += '<div class="tbl-wrap" style="margin:6px 0 12px;border-radius:10px"><table><thead><tr><th>策略 / 基准</th><th>期末净值</th><th>累计收益</th><th>年化收益</th><th>年化波动</th><th>夏普(Rf=2%)</th><th>最大回撤</th><th>调仓</th></tr></thead><tbody>';
+  perfRows.forEach(([nm, st, hi])=>{
+    const sty = hi ? ' style="font-weight:700;background:#f7f9fc"' : '';
+    const tc = st.trade_count!=null ? (st.trade_count+"笔") : "—";
+    h += '<tr'+sty+'><td>'+esc(nm)+'</td><td>'+(st.end_nav!=null?st.end_nav.toFixed(3):"—")+'</td>'+
+         '<td class="'+(st.total_ret>=0?"up":"down")+'">'+qtFmtPct(st.total_ret,1)+'</td>'+
+         '<td class="'+(st.cagr>=0?"up":"down")+'">'+qtFmtPct(st.cagr,2)+'</td>'+
+         '<td>'+qtFmtPct(st.ann_vol,2,false)+'</td>'+
+         '<td>'+(st.sharpe_rf!=null?st.sharpe_rf.toFixed(3):"—")+'</td>'+
+         '<td class="down">'+qtFmtPct(st.max_dd,1)+'</td><td>'+tc+'</td></tr>';
+  });
+  h += '</tbody></table></div>';
+  h += '<div id="qtSmNav" class="qt-chart"></div>';
+  h += '<div style="font-size:13px;font-weight:600;color:var(--sec);margin:10px 2px 4px">历史动态回撤对比（激进避险版 vs 防踏空稳健版 vs 无阀对照）</div>';
+  h += '<div id="qtSmDd" class="qt-chart-sm"></div></div>';
+
+  // 4) 核心指标走势图
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">连续口径两股平均股息率 (avg_DY_10)</span> <span class="s">含防除息空窗处理 · 阈值 3.8% 清仓 / 4.5% 减半 / 6.5% 满仓</span></div></div><div id="qtSmDy" class="qt-chart-sm"></div></div>';
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">选公司比值 R_pb_10（左）与神华 AH_sh_10（右）</span> <span class="s">R_pb 1.18/1.46 · AH_sh 122/142</span></div></div><div id="qtSmSig" class="qt-chart-sm"></div></div>';
+
+  // 5) 可切换换仓明细表
+  const curObj = quantSmTab==="steady" ? std : (quantSmTab==="no_valve" ? nov : agg);
+  const curTrades = curObj.trades || [];
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">历史换仓明细（按时间倒序）</span></div>'+
+       '<div class="ranges" style="margin:0">'+
+       '<button class="rg'+(quantSmTab==="aggressive"?" on":"")+'" data-qsmtab="aggressive">激进避险版 ('+((agg.trades||[]).length)+'笔)</button>'+
+       '<button class="rg'+(quantSmTab==="steady"?" on":"")+'" data-qsmtab="steady">防踏空稳健版 ('+((std.trades||[]).length)+'笔)</button>'+
+       '<button class="rg'+(quantSmTab==="no_valve"?" on":"")+'" data-qsmtab="no_valve">无阀对照 ('+((nov.trades||[]).length)+'笔)</button>'+
+       '</div></div>';
+  if(!curTrades.length){
+    h += '<div class="empty">暂无换仓记录</div>';
+  }else{
+    h += '<div class="tbl-wrap" style="margin-top:6px;border-radius:10px"><table><thead><tr><th>#</th><th>信号日(T-1)</th><th>成交日(T)</th><th>持仓变动</th><th>股息阀</th><th>R_pb_10</th><th>AH_sh_10</th><th>avg_DY_10</th><th>换手</th><th>扣费</th><th>成交后净值</th></tr></thead><tbody>';
+    curTrades.slice().reverse().forEach(t=>{
+      h += '<tr><td>'+t.trade_no+'</td><td>'+esc(t.signal_date)+'</td><td>'+esc(t.exec_date)+'</td>'+
+           '<td style="font-weight:600">'+esc(t.from_pos)+' → '+esc(t.to_pos)+'</td>'+
+           '<td>'+esc(t.valve)+'</td><td>'+Number(t.signal_rpb10).toFixed(3)+'</td>'+
+           '<td>'+Number(t.signal_ah10).toFixed(2)+'</td><td>'+Number(t.signal_dy10).toFixed(2)+'%</td>'+
+           '<td>'+(Number(t.turnover)*100).toFixed(1)+'%</td><td>'+Number(t.fee_pct).toFixed(2)+'%</td>'+
+           '<td>'+Number(t.nav_after).toFixed(4)+'</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  h += '</div>';
+
+  // 6) 折叠规则速查
+  h += '<details class="qt-rules"><summary>策略规则速查（陕煤 / 神华三股择一 + 均股息率阀）</summary><ul>'+
+       '<li><b>模块 A（选公司，初始陕煤）</b>：R_pb_10 = SMA10(PB_陕煤 ÷ PB_神华A)，≥'+rpbH.toFixed(2)+' 换神华，≤'+rpbL.toFixed(2)+' 换陕煤。</li>'+
+       '<li><b>模块 B（神华市场，初始神华A，后台每日独立更新）</b>：AH_sh_10 = SMA10(神华A ÷ (神华H×汇率) × 100)，≥'+ahH+' 换H股，≤'+ahL+' 换A股。</li>'+
+       '<li><b>模块 C（连续口径均股息率阀，带防除息空窗）</b>：激进避险版 ≤'+dyHalf.toFixed(1)+'% 减半、≤'+dyCash.toFixed(1)+'% 清仓、≥'+dyFull.toFixed(1)+'% 回满仓；防踏空稳健版永不清仓（仅 50%/100% 切换）。</li>'+
+       '<li><b>执行与成本</b>：共同交易日 T-1 收盘出信号、T 日收盘执行，防抖 1%，A 股单边 0.12% / 港股通单边 0.20%，神华 H 实扣 20% 红利税，现金 2%。</li>'+
+       '</ul></details>';
+
+  pane.innerHTML = h;
+  pane.querySelectorAll("[data-qrg]").forEach(btn=>{
+    btn.onclick = ()=>{ quantRange = btn.getAttribute("data-qrg"); renderQuantPane(); };
+  });
+  pane.querySelectorAll("[data-qsmtab]").forEach(btn=>{
+    btn.onclick = ()=>{ quantSmTab = btn.getAttribute("data-qsmtab"); renderQuantPane(); };
+  });
+  drawQuantSmShCharts();
+}
+
+function drawQuantSmShCharts(){
+  const d = quantData, cfg = d.cfg||{}, ser = d.series||{};
+  const datesAll = ser.dates || [];
+  if(!datesAll.length) return;
+  const sIdx = qtSliceStart(datesAll, quantRange);
+  const dates = datesAll.slice(sIdx);
+  const norm = arr => { const sl=(arr||[]).slice(sIdx), b=sl[0]||1; return sl.map(v=>Number((v/b).toFixed(4))); };
+
+  // 1) 净值对比
+  const elN = document.getElementById("qtSmNav");
+  if(elN){
+    const c = echarts.init(elN); quantCharts.push(c);
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 11.5 }, data: ["激进避险版", "防踏空稳健版", "无阀对照", "单持陕煤", "单持神华A", "单持神华H(税后)"] },
+      grid: { left: 52, right: 24, top: 36, bottom: 52 },
+      tooltip: { trigger: "axis", formatter: ps => "<b>"+ps[0].axisValue+"</b><br>"+ps.map(p=>p.marker+p.seriesName+"：<b>"+Number(p.value).toFixed(3)+"</b>（"+qtFmtPct(Number(p.value)-1,1)+"）").join("<br>") },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: "#888" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 20, bottom: 6 }],
+      series: [
+        { name: "激进避险版",     type: "line", data: norm(ser.nav_agg), showSymbol: false, lineStyle: { color: "#d43f3a", width: 2.3 }, itemStyle: { color: "#d43f3a" } },
+        { name: "防踏空稳健版",   type: "line", data: norm(ser.nav_std), showSymbol: false, lineStyle: { color: "#7c3aed", width: 2.0 }, itemStyle: { color: "#7c3aed" } },
+        { name: "无阀对照",       type: "line", data: norm(ser.nav_nov), showSymbol: false, lineStyle: { color: "#d97706", width: 1.5, type: "dashed" }, itemStyle: { color: "#d97706" } },
+        { name: "单持陕煤",       type: "line", data: norm(ser.nav_sm),  showSymbol: false, lineStyle: { color: "#1f3050", width: 1.2 }, itemStyle: { color: "#1f3050" } },
+        { name: "单持神华A",      type: "line", data: norm(ser.nav_sha), showSymbol: false, lineStyle: { color: "#2d8a8a", width: 1.2 }, itemStyle: { color: "#2d8a8a" } },
+        { name: "单持神华H(税后)", type: "line", data: norm(ser.nav_shh), showSymbol: false, lineStyle: { color: "#9c9a93", width: 1.2, type: "dotted" }, itemStyle: { color: "#9c9a93" } }
+      ]
+    });
+  }
+
+  // 2) 回撤对比
+  const elDd = document.getElementById("qtSmDd");
+  if(elDd){
+    const c = echarts.init(elDd); quantCharts.push(c);
+    const toPct = a => (a||[]).slice(sIdx).map(v=>Number((v*100).toFixed(2)));
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["激进避险版%", "防踏空稳健版%", "无阀对照%"] },
+      grid: { left: 52, right: 24, top: 30, bottom: 28 },
+      tooltip: { trigger: "axis", formatter: ps => "<b>"+ps[0].axisValue+"</b><br>"+ps.map(p=>p.marker+p.seriesName+"：<b>"+Number(p.value).toFixed(2)+"%</b>").join("<br>") },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: { type: "value", max: 0, axisLabel: { color: "#888", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      series: [
+        { name: "激进避险版%",   type: "line", data: toPct(ser.dd_agg), showSymbol: false, lineStyle: { color: "#d43f3a", width: 1.6 }, areaStyle: { color: "rgba(212,63,58,0.10)" }, itemStyle: { color: "#d43f3a" } },
+        { name: "防踏空稳健版%", type: "line", data: toPct(ser.dd_std), showSymbol: false, lineStyle: { color: "#7c3aed", width: 1.5, type: "dashed" }, itemStyle: { color: "#7c3aed" } },
+        { name: "无阀对照%",     type: "line", data: toPct(ser.dd_nov), showSymbol: false, lineStyle: { color: "#d97706", width: 1.2, type: "dotted" }, itemStyle: { color: "#d97706" } }
+      ]
+    });
+  }
+
+  // 3) 均股息率走势
+  const elDy = document.getElementById("qtSmDy");
+  if(elDy){
+    const c = echarts.init(elDy); quantCharts.push(c);
+    const dyCash = cfg.dy_cash??3.8, dyHalf = cfg.dy_half??4.5, dyFull = cfg.dy_full??6.5;
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["avg_DY_10 (%)", "陕煤股息率%", "神华A股息率%"] },
+      grid: { left: 48, right: 24, top: 30, bottom: 28 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: "#888", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      series: [
+        { name: "avg_DY_10 (%)", type: "line", data: (ser.avg_dy_10||[]).slice(sIdx), showSymbol: false, lineStyle: { color: "#1f3050", width: 2.1 }, itemStyle: { color: "#1f3050" },
+          markLine: { symbol: "none", silent: true, data: [
+            { yAxis: dyFull, lineStyle: { color: "#3a9d3a", type: "dashed", width: 1.1 }, label: { formatter: "满仓 "+dyFull+"%", color: "#3a9d3a", position: "insideEndTop", fontSize: 10.5 } },
+            { yAxis: dyHalf, lineStyle: { color: "#d97706", type: "dashed", width: 1.1 }, label: { formatter: "减半 "+dyHalf+"%", color: "#b45309", position: "insideEndTop", fontSize: 10.5 } },
+            { yAxis: dyCash, lineStyle: { color: "#d43f3a", type: "dashed", width: 1.1 }, label: { formatter: "清仓 "+dyCash+"%", color: "#d43f3a", position: "insideEndBottom", fontSize: 10.5 } }
+          ] } },
+        { name: "陕煤股息率%",  type: "line", data: (ser.dy_sm||[]).slice(sIdx),  showSymbol: false, lineStyle: { color: "#9aa7bd", width: 1 }, itemStyle: { color: "#9aa7bd" } },
+        { name: "神华A股息率%", type: "line", data: (ser.dy_sha||[]).slice(sIdx), showSymbol: false, lineStyle: { color: "#2d8a8a", width: 1, type: "dashed" }, itemStyle: { color: "#2d8a8a" } }
+      ]
+    });
+  }
+
+  // 4) R_pb_10 (左) & AH_sh_10 (右)
+  const elSig = document.getElementById("qtSmSig");
+  if(elSig){
+    const c = echarts.init(elSig); quantCharts.push(c);
+    const rpbL = cfg.rpb_low??1.18, rpbH = cfg.rpb_high??1.46;
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["R_pb_10 (左)", "神华 AH_sh_10 (右)"] },
+      grid: { left: 48, right: 48, top: 30, bottom: 28 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: [
+        { type: "value", scale: true, axisLabel: { color: "#1f3050" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+        { type: "value", scale: true, axisLabel: { color: "#d97706" }, splitLine: { show: false } }
+      ],
+      series: [
+        { name: "R_pb_10 (左)", type: "line", yAxisIndex: 0, data: (ser.r_pb_10||[]).slice(sIdx), showSymbol: false, lineStyle: { color: "#1f3050", width: 2 }, itemStyle: { color: "#1f3050" },
+          markLine: { symbol: "none", silent: true, data: [
+            { yAxis: rpbH, lineStyle: { color: "#d43f3a", type: "dashed", width: 1.1 }, label: { formatter: "换神华 "+rpbH, color: "#d43f3a", position: "insideEndTop", fontSize: 10.5 } },
+            { yAxis: rpbL, lineStyle: { color: "#3a9d3a", type: "dashed", width: 1.1 }, label: { formatter: "换陕煤 "+rpbL, color: "#3a9d3a", position: "insideEndBottom", fontSize: 10.5 } }
+          ] } },
+        { name: "神华 AH_sh_10 (右)", type: "line", yAxisIndex: 1, data: (ser.ah_sh_10||[]).slice(sIdx), showSymbol: false, lineStyle: { color: "#d97706", width: 1.6, type: "dashed" }, itemStyle: { color: "#d97706" } }
       ]
     });
   }
