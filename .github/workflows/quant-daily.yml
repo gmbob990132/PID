@@ -1,0 +1,52 @@
+name: quant-daily
+# 量化模块（内部版）：每个交易日北京时间 21:00 运行中芯国际H / 华虹半导体H 轮动模型 → data/quant.db & quant_api/
+on:
+  schedule:
+    - cron: '0 13 * * 1-5'     # UTC 13:00 = 北京 21:00
+  workflow_dispatch:
+    inputs:
+      full_refresh:
+        description: '是否强制全量重拉历史 PB（默认增量补近45天）'
+        required: false
+        default: 'false'
+        type: boolean
+permissions:
+  contents: write
+concurrency:
+  group: quant-daily
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pandas numpy --quiet
+      - name: 离线边界自检
+        run: python3 quant_rotation.py --selftest
+      - name: 拉取数据并运行轮动回测
+        env:
+          LIXINGER_TOKEN: ${{ secrets.LIXINGER_TOKEN }}
+        run: |
+          EXTRA=""
+          if [ "${{ inputs.full_refresh }}" = "true" ]; then EXTRA="--full-refresh"; fi
+          python3 quant_rotation.py --backtest --pb-source lixinger $EXTRA \
+            --export quant_api/smic_hh.json \
+            --summary-md /tmp/quant_summary.md
+          cat /tmp/quant_summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: 提交数据（无变化则跳过）
+        run: |
+          git config user.name  "github-actions"
+          git config user.email "actions@github.com"
+          git add data/quant.db quant_api
+          if git diff --cached --quiet; then
+            echo "无变化"; exit 0
+          fi
+          git commit -m "quant update $(TZ=Asia/Shanghai date +%F)"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin main && break
+            echo "第 $i 次推送失败，重试…"; sleep 5
+          done
