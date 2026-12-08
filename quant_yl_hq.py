@@ -70,6 +70,10 @@ CFG = {
     # 模块 B2：PB 相对估值引擎（轮动 C）
     "rpb_low": 1.30,
     "rpb_high": 2.40,
+    # 可选控仓模块：宏桥税后股息率阶梯阀（%）
+    "dy_hq_full": 6.00,
+    "dy_hq_half": 3.50,
+    "dy_hq_cash": 2.50,
     # 交易与收益参数
     "one_way_fee": 0.0020,     # 单边 0.2%，按 |ΔW_yl| + |ΔW_hq| 扣减
     "cash_annual_rate": 0.02,  # 现金年化 2.0%
@@ -424,7 +428,7 @@ def sync_all(conn, full_refresh=False):
     print("[分红] 拉取中国宏桥 (01378.HK) 历史现金分红...")
     div_ok = False
     for name_src, fn in [
-        ("理杏仁", lambda: fetch_hk_dividends_lixinger("01378", start_date=start_all)),
+        ("理杏仁", lambda: fetch_hk_dividends_lixinger("01378", start_date="2016-01-01")),
         ("Yahoo", lambda: fetch_hk_dividends_yahoo("1378.HK")),
     ]:
         try:
@@ -566,10 +570,27 @@ def build_dataset_from_db(conn, cfg=None):
     df["ah_broad"] = df[ah_cols].median(axis=1)
     df = df[df["ah_valid_cnt"] >= 5].drop(columns=ah_cols + ["ah_valid_cnt"]).reset_index(drop=True)
 
-    # 10 日简单移动平均 AH_10、avg_PB、R_pb
+    # 10 日简单移动平均 AH_10、avg_PB、R_pb、以及宏桥税后连续口径股息率 DY_hq_10
     df["ah_10"] = df["ah_broad"].rolling(cfg["ah_ma_window"], min_periods=cfg["ah_ma_window"]).mean()
     df["avg_pb"] = 0.5 * (df["pb_yl"] + df["pb_hq"])
     df["r_pb"] = df["pb_yl"] / df["pb_hq"]
+
+    # 宏桥过去 365 自然日已除息现金分红总和 DPS_365（带防除息空窗：若为 0 则沿用前一个非零值）
+    div_parsed = [(date.fromisoformat(str(r["ex_date"])), float(r["amount"])) for _, r in divs.iterrows() if float(r["amount"]) > 0]
+    dps_hq_list = []
+    last_nz = 0.0
+    for td_s in df["trade_date"].tolist():
+        td = date.fromisoformat(td_s)
+        cut = td - timedelta(days=365)
+        s_div = sum(a for ex_d, a in div_parsed if cut < ex_d <= td)
+        if s_div <= 0.0 and last_nz > 0.0:
+            s_div = last_nz
+        elif s_div > 0.0:
+            last_nz = s_div
+        dps_hq_list.append(s_div)
+    df["dps_hq"] = dps_hq_list
+    df["dy_hq"] = (df["dps_hq"] * (1.0 - cfg["hk_div_tax"])) / df["close_hq"] * 100.0
+    df["dy_hq_10"] = df["dy_hq"].rolling(cfg["ah_ma_window"], min_periods=cfg["ah_ma_window"]).mean()
 
     # 构造中国宏桥扣除 20% 港股通红利税后的人民币总收益净值指数 tr_hq_cny
     div_map = {}
@@ -624,6 +645,21 @@ def _step_valve(state, avg_pb, cfg):
     return "FULL", 1.0
 
 
+def _step_valve_dy(state, dy_hq_10, cfg):
+    """宏桥税后股息率阶梯阀：>=6.0% FULL / <=2.5% CASH / FULL且<=3.5% HALF / CASH<6.0%保持CASH。"""
+    if dy_hq_10 >= cfg["dy_hq_full"]:
+        return "FULL", 1.0
+    if dy_hq_10 <= cfg["dy_hq_cash"]:
+        return "CASH", 0.0
+    if state == "FULL" and dy_hq_10 <= cfg["dy_hq_half"]:
+        return "HALF", 0.5
+    if state == "HALF":
+        return "HALF", 0.5
+    if state == "CASH":
+        return "CASH", 0.0
+    return "FULL", 1.0
+
+
 def _step_w_ah(w_ah, ah_10, prev_e, new_e, cfg):
     # 特殊去重规则：从空仓 (CASH, 0%) 重进 (FULL, >0%) 时，忽略旧记忆，按 128 中枢直选
     if prev_e == 0.0 and new_e > 0.0:
@@ -645,7 +681,7 @@ def _step_w_pb(w_pb, r_pb, cfg):
 
 
 def _compose_weights(mode, w_ah, w_pb, e_total):
-    w_yl_base = w_ah if mode == "fusion_e" else (0.5 * w_ah + 0.5 * w_pb)
+    w_yl_base = (0.5 * w_ah + 0.5 * w_pb) if mode == "fusion_c" else w_ah
     w_yl = round(w_yl_base * e_total, 6)
     w_hq = round((1.0 - w_yl_base) * e_total, 6)
     w_cash = round(1.0 - e_total, 6)
@@ -675,8 +711,11 @@ def run_strategy(df_all, mode="fusion_e", cfg=None):
     if len(bt) < 2:
         raise RuntimeError("共同交易日数据不足")
 
-    # 建仓日（i=0）按当日初始状态落位
-    valve, e_total = _init_valve(float(bt.loc[0, "avg_pb"]), cfg)
+    # 建仓日（i=0）按当日初始状态落位（宏桥股息阀初始状态按文档固定为 FULL）
+    if mode == "fusion_dy":
+        valve, e_total = "FULL", 1.0
+    else:
+        valve, e_total = _init_valve(float(bt.loc[0, "avg_pb"]), cfg)
     w_ah = 0.0
     w_pb = 0.0
     target_w = _compose_weights(mode, w_ah, w_pb, e_total)
@@ -711,10 +750,14 @@ def run_strategy(df_all, mode="fusion_e", cfg=None):
         prev_avg_pb = float(bt.loc[i - 1, "avg_pb"])
         prev_ah10 = float(bt.loc[i - 1, "ah_10"])
         prev_rpb = float(bt.loc[i - 1, "r_pb"])
+        prev_dy10 = float(bt.loc[i - 1, "dy_hq_10"]) if "dy_hq_10" in bt.columns and pd.notna(bt.loc[i - 1, "dy_hq_10"]) else 0.0
 
         prev_e = e_total
         prev_valve = valve
-        valve, e_total = _step_valve(valve, prev_avg_pb, cfg)
+        if mode == "fusion_dy":
+            valve, e_total = _step_valve_dy(valve, prev_dy10, cfg)
+        else:
+            valve, e_total = _step_valve(valve, prev_avg_pb, cfg)
         w_ah = _step_w_ah(w_ah, prev_ah10, prev_e, e_total, cfg)
         w_pb = _step_w_pb(w_pb, prev_rpb, cfg)
         new_target_w = _compose_weights(mode, w_ah, w_pb, e_total)
@@ -743,6 +786,7 @@ def run_strategy(df_all, mode="fusion_e", cfg=None):
                     "signal_ah10": round(prev_ah10, 2),
                     "signal_rpb": round(prev_rpb, 3),
                     "signal_avg_pb": round(prev_avg_pb, 3),
+                    "signal_dy10": round(prev_dy10, 2),
                     "turnover": round(stock_turnover, 4),
                     "fee_pct": round(fee_rate * 100.0, 3),
                     "nav_after": round(nav_after, 4),
@@ -763,8 +807,12 @@ def run_strategy(df_all, mode="fusion_e", cfg=None):
     lat_avg_pb = float(last_row["avg_pb"])
     lat_ah10 = float(last_row["ah_10"])
     lat_rpb = float(last_row["r_pb"])
+    lat_dy10 = float(last_row["dy_hq_10"]) if "dy_hq_10" in bt.columns and pd.notna(last_row["dy_hq_10"]) else 0.0
 
-    next_valve, next_e = _step_valve(valve, lat_avg_pb, cfg)
+    if mode == "fusion_dy":
+        next_valve, next_e = _step_valve_dy(valve, lat_dy10, cfg)
+    else:
+        next_valve, next_e = _step_valve(valve, lat_avg_pb, cfg)
     next_w_ah = _step_w_ah(w_ah, lat_ah10, e_total, next_e, cfg)
     next_w_pb = _step_w_pb(w_pb, lat_rpb, cfg)
     next_target_w = _compose_weights(mode, next_w_ah, next_w_pb, next_e)
@@ -773,9 +821,14 @@ def run_strategy(df_all, mode="fusion_e", cfg=None):
     stats = _calc_stats(nav_list, bt["trade_date"], rf=cfg["rf_annual"])
     stats["trade_count"] = len(trades)
 
+    mode_names = {
+        "fusion_e": "融合 E（纯宽基AH + PB阶梯）",
+        "fusion_c": "融合 C-阶梯（双引擎 + PB阶梯）",
+        "fusion_dy": "宏桥股息阀（纯宽基AH + 宏桥税后股息率）",
+    }
     return {
         "mode": mode,
-        "name": "融合 E（纯宽基AH + PB阶梯）" if mode == "fusion_e" else "融合 C-阶梯（双引擎 + PB阶梯）",
+        "name": mode_names[mode],
         "stats": stats,
         "nav": nav_list,
         "trades": trades,
@@ -828,6 +881,7 @@ def run_both(df_all, cfg=None):
     cfg = {**CFG, **(cfg or {})}
     res_e = run_strategy(df_all, mode="fusion_e", cfg=cfg)
     res_c = run_strategy(df_all, mode="fusion_c", cfg=cfg)
+    res_dy = run_strategy(df_all, mode="fusion_dy", cfg=cfg)
     bt = res_e["bt"]
     nav_yl = (bt["tr_yl_cny"] / bt["tr_yl_cny"].iloc[0]).tolist()
     nav_hq = (bt["tr_hq_cny"] / bt["tr_hq_cny"].iloc[0]).tolist()
@@ -847,6 +901,9 @@ def run_both(df_all, cfg=None):
         "ah_broad": round(float(lat["ah_broad"]), 2),
         "ah_10": round(float(lat["ah_10"]), 2),
         "hsahp": round(float(lat["hsahp"]), 2) if pd.notna(lat["hsahp"]) else None,
+        "dps_hq": round(float(lat["dps_hq"]), 4) if "dps_hq" in bt.columns and pd.notna(lat["dps_hq"]) else None,
+        "dy_hq": round(float(lat["dy_hq"]), 2) if "dy_hq" in bt.columns and pd.notna(lat["dy_hq"]) else None,
+        "dy_hq_10": round(float(lat["dy_hq_10"]), 2) if "dy_hq_10" in bt.columns and pd.notna(lat["dy_hq_10"]) else None,
     }
     return {
         "cfg": cfg,
@@ -856,6 +913,7 @@ def run_both(df_all, cfg=None):
         "latest": latest,
         "fusion_e": res_e,
         "fusion_c": res_c,
+        "fusion_dy": res_dy,
         "bench_yl": bench_yl,
         "bench_hq": bench_hq,
         "nav_yl": nav_yl,
@@ -871,7 +929,7 @@ def _strip_dd(st):
 def print_report(bundle):
     cfg = bundle["cfg"]
     lat = bundle["latest"]
-    fe, fc = bundle["fusion_e"], bundle["fusion_c"]
+    fe, fc, fdy = bundle["fusion_e"], bundle["fusion_c"], bundle["fusion_dy"]
     print("\n" + "=" * 82)
     print(f"策略回测报告：{cfg['name']}（人民币总收益，宏桥实扣 20% 红利税，现金 2%）")
     print(f"回测区间：{bundle['start_date']} ~ {bundle['end_date']}（共 {bundle['trading_days']} 个共同交易日）")
@@ -880,6 +938,7 @@ def print_report(bundle):
     for nm, st in [
         ("融合 E（纯宽基AH+PB阶梯）", fe["stats"]),
         ("融合 C-阶梯（双引擎+阶梯）", fc["stats"]),
+        ("宏桥股息阀（AH+税后股息）", fdy["stats"]),
         ("单持云铝股份", bundle["bench_yl"]),
         ("单持中国宏桥(税后CNY)", bundle["bench_hq"]),
     ]:
@@ -890,12 +949,13 @@ def print_report(bundle):
             f"{st['sharpe_rf']:>10.3f} {st['max_dd']*100:>8.1f}% {tc:>5}"
         )
     print("-" * 82)
+    dy_s = f" | DY_hq_10={lat['dy_hq_10']:.2f}%" if lat.get("dy_hq_10") is not None else ""
     print(
         f"最新指标 ({lat['trade_date']})：AH_10={lat['ah_10']:.2f} (当日AH_broad={lat['ah_broad']:.2f}"
         + (f", 官方HSAHP={lat['hsahp']:.2f}" if lat["hsahp"] is not None else "")
-        + f") | avg_PB={lat['avg_pb']:.3f} (云铝{lat['pb_yl']:.3f}/宏桥{lat['pb_hq']:.3f}) | R_pb={lat['r_pb']:.3f}"
+        + f") | avg_PB={lat['avg_pb']:.3f} | R_pb={lat['r_pb']:.3f}{dy_s}"
     )
-    for tag, r in [("融合 E", fe), ("融合 C-阶梯", fc)]:
+    for tag, r in [("融合 E", fe), ("融合 C-阶梯", fc), ("宏桥股息阀", fdy)]:
         st = r["state"]
         nxt = f" → 明日调仓至 {st['next_pos']}" if st["will_rebal_tomorrow"] else "（明日维持不变）"
         print(f"  {tag:<10} 当前：{st['current_pos']} [阀={st['valve']}]{nxt}")
@@ -905,7 +965,7 @@ def print_report(bundle):
 def export_json(bundle, out_path):
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     bt = bundle["bt"]
-    fe, fc = bundle["fusion_e"], bundle["fusion_c"]
+    fe, fc, fdy = bundle["fusion_e"], bundle["fusion_c"], bundle["fusion_dy"]
     payload = {
         "updated_at": _now(),
         "cfg": bundle["cfg"],
@@ -926,6 +986,12 @@ def export_json(bundle, out_path):
                 "state": fc["state"],
                 "trades": fc["trades"],
             },
+            "fusion_dy": {
+                "name": fdy["name"],
+                "stats": _strip_dd(fdy["stats"]),
+                "state": fdy["state"],
+                "trades": fdy["trades"],
+            },
         },
         "benchmarks": {
             "yl": _strip_dd(bundle["bench_yl"]),
@@ -940,12 +1006,16 @@ def export_json(bundle, out_path):
             "r_pb": [round(float(x), 4) for x in bt["r_pb"]],
             "pb_yl": [round(float(x), 4) for x in bt["pb_yl"]],
             "pb_hq": [round(float(x), 4) for x in bt["pb_hq"]],
+            "dy_hq": [round(float(x), 2) if pd.notna(x) else None for x in bt["dy_hq"]] if "dy_hq" in bt.columns else [],
+            "dy_hq_10": [round(float(x), 2) if pd.notna(x) else None for x in bt["dy_hq_10"]] if "dy_hq_10" in bt.columns else [],
             "nav_e": [round(float(x), 4) for x in fe["nav"]],
             "nav_c": [round(float(x), 4) for x in fc["nav"]],
+            "nav_dy": [round(float(x), 4) for x in fdy["nav"]],
             "nav_yl": [round(float(x), 4) for x in bundle["nav_yl"]],
             "nav_hq": [round(float(x), 4) for x in bundle["nav_hq"]],
             "dd_e": fe["stats"]["dd_series"],
             "dd_c": fc["stats"]["dd_series"],
+            "dd_dy": fdy["stats"]["dd_series"],
         },
     }
     with open(out_path, "w", encoding="utf-8") as f:
@@ -955,17 +1025,20 @@ def export_json(bundle, out_path):
 
 def write_summary_md(bundle, md_path):
     lat = bundle["latest"]
-    fe, fc = bundle["fusion_e"], bundle["fusion_c"]
+    fe, fc, fdy = bundle["fusion_e"], bundle["fusion_c"], bundle["fusion_dy"]
     hs_str = f"，官方 HSAHP `{lat['hsahp']:.2f}`" if lat["hsahp"] is not None else ""
+    dy_str = f" ｜ **DY_hq_10 = `{lat['dy_hq_10']:.2f}%`**" if lat.get("dy_hq_10") is not None else ""
     lines = [
         f"## 量化回测报告：{bundle['cfg']['name']}",
         "",
         f"- **回测区间**：`{bundle['start_date']}` ~ `{bundle['end_date']}`（共 {bundle['trading_days']} 个共同交易日，人民币总收益，宏桥实扣 20% 股息税，现金年化 2.0%）",
-        f"- **最新指标**（`{lat['trade_date']}`）：**AH_10 = `{lat['ah_10']:.2f}`**（当日 AH_broad `{lat['ah_broad']:.2f}`{hs_str}）｜ **avg_PB = `{lat['avg_pb']:.3f}`**（云铝 `{lat['pb_yl']:.3f}` / 宏桥 `{lat['pb_hq']:.3f}`）｜ **R_pb = `{lat['r_pb']:.3f}`**",
-        f"- **融合 E 当前**：**{fe['state']['current_pos']}**（止盈阀 `{fe['state']['valve']}`）"
+        f"- **最新指标**（`{lat['trade_date']}`）：**AH_10 = `{lat['ah_10']:.2f}`**（当日 AH_broad `{lat['ah_broad']:.2f}`{hs_str}）｜ **avg_PB = `{lat['avg_pb']:.3f}`** ｜ **R_pb = `{lat['r_pb']:.3f}`**{dy_str}",
+        f"- **融合 E 当前**：**{fe['state']['current_pos']}**（PB阀 `{fe['state']['valve']}`）"
         + (f" → **明日调仓至 {fe['state']['next_pos']}**" if fe["state"]["will_rebal_tomorrow"] else " · 明日维持不变"),
-        f"- **融合 C-阶梯 当前**：**{fc['state']['current_pos']}**（止盈阀 `{fc['state']['valve']}`）"
+        f"- **融合 C-阶梯 当前**：**{fc['state']['current_pos']}**（PB阀 `{fc['state']['valve']}`）"
         + (f" → **明日调仓至 {fc['state']['next_pos']}**" if fc["state"]["will_rebal_tomorrow"] else " · 明日维持不变"),
+        f"- **宏桥股息阀 当前**：**{fdy['state']['current_pos']}**（股息阀 `{fdy['state']['valve']}`）"
+        + (f" → **明日调仓至 {fdy['state']['next_pos']}**" if fdy["state"]["will_rebal_tomorrow"] else " · 明日维持不变"),
         "",
         "### 收益与风险对比（Rf = 2%）",
         "| 策略 / 基准 | 期末净值 | 累计收益 | 年化收益 | 年化波动 | 夏普(Rf=2%) | 最大回撤 | 调仓次数 |",
@@ -974,6 +1047,7 @@ def write_summary_md(bundle, md_path):
     for nm, st in [
         ("**策略一：融合 E（去重版）**", fe["stats"]),
         ("**策略二：融合 C-阶梯（去重版）**", fc["stats"]),
+        ("**策略三：宽基AH + 宏桥股息阀**", fdy["stats"]),
         ("单持云铝股份", bundle["bench_yl"]),
         ("单持中国宏桥（税后CNY）", bundle["bench_hq"]),
     ]:
@@ -982,18 +1056,18 @@ def write_summary_md(bundle, md_path):
             f"| {nm} | {st['end_nav']:.3f} | {st['total_ret']*100:.1f}% | {st['cagr']*100:.2f}% | "
             f"{st['ann_vol']*100:.2f}% | {st['sharpe_rf']:.3f} | {st['max_dd']*100:.1f}% | {tc} |"
         )
-    for title, r in [("融合 E 换仓明细", fe), ("融合 C-阶梯 换仓明细", fc)]:
+    for title, r in [("融合 E 换仓明细", fe), ("融合 C-阶梯 换仓明细", fc), ("宏桥股息阀换仓明细", fdy)]:
         lines += [
             "",
             f"### {title}（共 {len(r['trades'])} 笔）",
-            "| # | 信号日 | 成交日 | 持仓变动 | 止盈阀 | AH_10 | R_pb | avg_PB | 换手 | 扣费 | 成交后净值 |",
-            "|---:|---|---|---|---|---:|---:|---:|---:|---:|---:|",
+            "| # | 信号日 | 成交日 | 持仓变动 | 止盈阀 | AH_10 | R_pb | avg_PB | DY_hq_10 | 换手 | 扣费 | 成交后净值 |",
+            "|---:|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
         ]
         for t in r["trades"]:
             lines.append(
                 f"| {t['trade_no']} | {t['signal_date']} | {t['exec_date']} | {t['from_pos']} → {t['to_pos']} | "
                 f"{t['valve']} | {t['signal_ah10']:.2f} | {t['signal_rpb']:.3f} | {t['signal_avg_pb']:.3f} | "
-                f"{t['turnover']*100:.1f}% | {t['fee_pct']:.2f}% | {t['nav_after']:.4f} |"
+                f"{t.get('signal_dy10', 0):.2f}% | {t['turnover']*100:.1f}% | {t['fee_pct']:.2f}% | {t['nav_after']:.4f} |"
             )
     with open(md_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
@@ -1014,6 +1088,8 @@ def run_selftest():
     avg_pbs = [1.60, 1.60, 1.60, 2.30, 1.90, 2.85, 1.80, 1.35] + [1.50] * 12
     ah10s = [130.0] * 7 + [125.0, 126.0, 138.0] + [130.0] * 10
     rpbs = [1.80] * 20
+    # 宏桥税后股息率轨迹：0..2 7.0% (FULL), 3 3.2% (→HALF), 5 2.2% (→CASH), 6 4.5% (保持CASH), 7 6.2% (→FULL + AH_10=125 去重选云铝)
+    dy10s = [7.0, 7.0, 7.0, 3.2, 4.0, 2.2, 4.5, 6.2] + [7.0] * 12
     rows = []
     for i, d in enumerate(dates):
         pb_hq = avg_pbs[i] * 2.0 / (1.0 + rpbs[i])
@@ -1031,6 +1107,9 @@ def run_selftest():
                 "ah_broad": ah10s[i],
                 "ah_10": ah10s[i],
                 "hsahp": 135.0,
+                "dps_hq": 0.9,
+                "dy_hq": dy10s[i],
+                "dy_hq_10": dy10s[i],
                 "tr_yl_cny": 1.0,
                 "tr_hq_cny": 1.0,
             }
@@ -1053,12 +1132,17 @@ def run_selftest():
     fc_tr = bundle["fusion_c"]["trades"]
     assert fc_tr[2]["exec_date"] == dates[8] and fc_tr[2]["to_pos"] == "云铝50% / 宏桥50%", f"双引擎合成失败: {fc_tr[2]}"
 
+    # 校验宏桥税后股息率阶梯阀（3.2%减半 → 2.2%清仓 → 4.5%保持CASH → 6.2%满仓且125去重直选云铝）
+    fdy_tr = bundle["fusion_dy"]["trades"]
+    assert len(fdy_tr) == 4 and fdy_tr[0]["to_pos"] == "宏桥50% / 现金50%" and fdy_tr[1]["to_pos"] == "现金100%"
+    assert fdy_tr[2]["exec_date"] == dates[8] and fdy_tr[2]["to_pos"] == "云铝100%", f"宏桥股息阀重进失败: {fdy_tr[2]}"
+
     import tempfile
     with tempfile.TemporaryDirectory() as td:
         export_json(bundle, os.path.join(td, "yl_hq.json"))
         write_summary_md(bundle, os.path.join(td, "yl_hq.md"))
 
-    print("[selftest] 云铝/宏桥双策略全部边界规则校验通过 ✓（PB阶梯、CASH不提前补仓、空仓重进128去重直选、双引擎50/50、防抖、导出）")
+    print("[selftest] 云铝/宏桥三策略全部边界规则校验通过 ✓（PB阶梯、宏桥股息阀、CASH不提前补仓、空仓重进128去重直选、双引擎50/50、防抖、导出）")
 
 
 def main():
