@@ -1,0 +1,43 @@
+name: flow-daily
+# 资金·情绪模块（公开版）：每交易日北京时间 18:30 与 21:15 各跑一次，采集情绪温度/南向资金/龙虎榜/期货贴水/期权PCR/大宗交易 → data/flow.db & flow_api/
+on:
+  schedule:
+    - cron: '30 10 * * 1-5'    # UTC 10:30 = 北京 18:30（龙虎榜/南向/期权均已公布）
+    - cron: '15 13 * * 1-5'    # UTC 13:15 = 北京 21:15（补齐晚间大宗交易与修正数据）
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: flow-daily
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install akshare pandas --quiet
+      - name: 离线自检
+        run: |
+          python3 flow_ingest.py --selftest
+          python3 flow_export.py --selftest
+      - name: 采集资金与情绪数据
+        run: python3 flow_ingest.py
+      - name: 导出静态 JSON
+        run: python3 flow_export.py
+      - name: 提交数据（无变化则跳过）
+        run: |
+          git config user.name  "github-actions"
+          git config user.email "actions@github.com"
+          git add data/flow.db flow_api
+          if git diff --cached --quiet; then
+            echo "无变化"; exit 0
+          fi
+          git commit -m "flow update $(TZ=Asia/Shanghai date +%F)"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin main && break
+            echo "第 $i 次推送失败，重试…"; sleep 5
+          done
