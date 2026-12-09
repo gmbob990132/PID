@@ -371,6 +371,10 @@ function renderIndBar(){
   ef.className="ind-btn"+(curTop==="etf"?" on":"");
   ef.textContent="ETF·两融"; ef.onclick=()=>selectEtf();
   bar.appendChild(ef);
+  const fl=document.createElement("button");    // 资金·情绪模块（公开版）
+  fl.className="ind-btn"+(curTop==="flow"?" on":"");
+  fl.textContent="资金·情绪"; fl.onclick=()=>selectFlow();
+  bar.appendChild(fl);
   const mt=document.createElement("button");    // 金属模块
   mt.className="ind-btn"+(curTop==="metals"?" on":"");
   mt.textContent="金属"; mt.onclick=()=>selectMetals();
@@ -401,7 +405,7 @@ function renderIndBar(){
   qt.className="ind-btn"+(curTop==="quant"?" on":"");
   qt.textContent="量化"; qt.onclick=()=>selectQuant();
   bar.appendChild(qt);
-  document.querySelector(".wrap").classList.toggle("wide", curTop==="tech"||curTop==="etf"||curTop==="macro"||curTop==="tz"||curTop==="quant");
+  document.querySelector(".wrap").classList.toggle("wide", curTop==="tech"||curTop==="etf"||curTop==="macro"||curTop==="tz"||curTop==="quant"||curTop==="flow");
 }
 
 async function selectModule(id){
@@ -2303,6 +2307,7 @@ window.addEventListener("resize", ()=>{
   if(metalsChart) metalsChart.resize();
   if(agriChart) agriChart.resize();
   quantCharts.forEach(c=> c && c.resize && c.resize());
+  flowCharts.forEach(c=> c && c.resize && c.resize());
 });
 boot();
 // ================== T助手（重点股的关键价位、指标状态与历史统计；数据：t_api/，由 t-daily 每个交易日 21:00 更新）==================
@@ -3371,6 +3376,413 @@ function drawQuantSmShCharts(){
           ] } },
         { name: "神华 AH_sh_10 (右)", type: "line", yAxisIndex: 1, data: (ser.ah_sh_10||[]).slice(sIdx), showSymbol: false, lineStyle: { color: "#d97706", width: 1.6, type: "dashed" }, itemStyle: { color: "#d97706" } }
       ]
+    });
+  }
+}
+
+// ================== 资金·情绪模块（公开版；数据：flow_api/，由 flow-daily 每交易日 18:30 / 21:15 更新）==================
+const FLOW_TABS = [
+  { id: "sentiment",   name: "情绪温度",   file: "flow_api/sentiment.json" },
+  { id: "southbound",  name: "南向资金",   file: "flow_api/southbound.json" },
+  { id: "lhb",         name: "龙虎榜",     file: "flow_api/lhb.json" },
+  { id: "derivatives", name: "衍生品·大宗", file: "flow_api/derivatives.json" },
+];
+let flowSub = "sentiment", flowData = null, flowErr = "", flowCharts = [];
+let flowSbRange = "1y", flowLhbDate = "", flowLhbFilter = "all", flowLhbQ = "", flowLhbOpen = "", flowBtTab = "inst", flowFutRange = "1y";
+
+function flowDispose(){
+  flowCharts.forEach(c=>{ try{ c && c.dispose && c.dispose(); }catch(e){} });
+  flowCharts = [];
+}
+
+async function selectFlow(subId){
+  if(subId) flowSub = subId;
+  curTop = "flow"; chart = null; erpCharts = []; metalsChart = null; agriChart = null;
+  quantDispose(); flowDispose();
+  renderIndBar(); renderFlowSubBar();
+  const pane = document.getElementById("pane");
+  pane.innerHTML = '<div class="empty">加载中…</div>';
+  flowErr = "";
+  const t = FLOW_TABS.find(x=>x.id===flowSub) || FLOW_TABS[0];
+  try{
+    flowData = await loadCached(t.file);
+  }catch(e){
+    flowData = null;
+    flowErr = "暂无数据（请先在 GitHub Actions 运行一次 flow-daily 工作流）：" + e.message;
+  }
+  if(curTop==="flow") renderFlowPane();
+}
+
+function renderFlowSubBar(){
+  const sb = document.getElementById("subBar");
+  sb.innerHTML = "";
+  FLOW_TABS.forEach(t=>{
+    const b = document.createElement("button");
+    b.className = "sub-btn" + (flowSub===t.id ? " on" : "");
+    b.textContent = t.name;
+    b.onclick = ()=> selectFlow(t.id);
+    sb.appendChild(b);
+  });
+}
+
+function flSliceStart(dates, rg){
+  if(rg==="all" || !dates.length) return 0;
+  const last = new Date(dates[dates.length-1]);
+  const d = new Date(last);
+  if(rg==="3m") d.setMonth(d.getMonth()-3);
+  else if(rg==="6m") d.setMonth(d.getMonth()-6);
+  else if(rg==="1y") d.setFullYear(d.getFullYear()-1);
+  else if(rg==="3y") d.setFullYear(d.getFullYear()-3);
+  const cut = d.toISOString().slice(0,10);
+  const idx = dates.findIndex(x=>x>=cut);
+  return idx < 0 ? 0 : idx;
+}
+
+function flStatusWarn(st){
+  if(!st || st.status !== "error") return "";
+  return '<div class="qt-banner warn"><div class="sub">最近一次抓取部分异常（'+esc(st.message||"")+'），以下展示上次成功数据（'+esc(st.last_ok_date||"—")+'）。</div></div>';
+}
+
+function renderFlowPane(){
+  flowDispose();
+  const pane = document.getElementById("pane");
+  if(flowErr || !flowData){
+    pane.innerHTML = '<div class="empty">'+esc(flowErr||"暂无数据")+'</div>';
+    return;
+  }
+  if(flowSub==="sentiment") renderFlowSentiment(pane);
+  else if(flowSub==="southbound") renderFlowSouthbound(pane);
+  else if(flowSub==="lhb") renderFlowLhb(pane);
+  else renderFlowDerivatives(pane);
+}
+
+// ---------- 1) 情绪温度 ----------
+function renderFlowSentiment(pane){
+  const d = flowData, lat = d.latest||{}, ser = d.series||{};
+  const upd = (d.updated_at||"").replace("T"," ").slice(0,16);
+  const up = lat.up_cnt||0, dn = lat.down_cnt||0, totUd = up + dn;
+  const upPct = totUd > 0 ? Math.round(up / totUd * 100) : 50;
+  const topInd = (d.industries_top_amt||[])[0];
+  const lbPairs = Object.entries(lat.lb_dist||{}).sort((a,b)=>Number(b[0])-Number(a[0])).slice(0,5).map(([k,v])=>k+"板:"+v).join(" · ");
+
+  let h = '<div class="qt-head"><span class="t">A 股情绪温度与行业拥挤度</span><span class="upd">最新交易日 '+esc(lat.trade_date||"—")+' · 更新于 '+esc(upd)+'</span></div>';
+  h += flStatusWarn(d.status);
+  h += '<div class="qt-cards">';
+  h += '<div class="qt-card"><div class="nm">涨停 / 跌停家数</div>'+
+       '<div class="val"><span class="up">'+(lat.zt_cnt??"—")+'</span> <span style="font-size:16px;color:var(--muted)">/</span> <span class="down">'+(lat.dt_cnt??"—")+'</span></div>'+
+       '<div class="meta">炸板 <b>'+(lat.zb_cnt??"—")+'</b> 只 · 封板成功率 <b>'+(lat.seal_rate!=null?lat.seal_rate.toFixed(1)+"%":"—")+'</b></div></div>';
+
+  h += '<div class="qt-card"><div class="nm">最高连板 & 昨涨停溢价</div>'+
+       '<div class="val">'+(lat.max_lb??"—")+' <span style="font-size:14px;font-weight:500">连板</span></div>'+
+       '<div class="meta">昨涨停今日均涨 <b class="'+(lat.prev_zt_avg_chg>=0?"up":"down")+'">'+(lat.prev_zt_avg_chg!=null?((lat.prev_zt_avg_chg>0?"+":"")+lat.prev_zt_avg_chg.toFixed(2)+"%"):"—")+'</b><br>'+esc(lbPairs||"—")+'</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">全市场涨跌宽度</div>'+
+       '<div class="val" style="font-size:21px"><span class="up">'+up+'涨</span> <span style="color:var(--muted);font-size:14px">/</span> <span class="down">'+dn+'跌</span></div>'+
+       '<div class="qt-alloc"><div class="a" style="width:'+upPct+'%;background:var(--up)"></div><div class="b" style="width:'+(100-upPct)+'%;background:var(--down)"></div></div>'+
+       '<div class="meta">上涨家数占比 <b>'+upPct+'%</b>（同花顺90行业汇总）</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">行业汇总成交额 & 最热拥挤度</div>'+
+       '<div class="val">'+(lat.total_amt_yi!=null?(lat.total_amt_yi/10000).toFixed(2):"—")+' <span style="font-size:13px;font-weight:500;color:var(--sec)">万亿</span></div>'+
+       '<div class="meta">'+(topInd?('成交第一：<b>'+esc(topInd.name)+'</b>（占 '+topInd.amt_share_pct+'%，'+(topInd.pct_chg>=0?"+":"")+topInd.pct_chg+'%）'):"—")+'</div></div>';
+  h += '</div>';
+
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">涨停 / 跌停 / 炸板家数与封板成功率</span></div></div><div id="flSentChart" class="qt-chart"></div></div>';
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">行业成交额占比 TOP 15（拥挤度）</span> <span class="s">日期 '+esc(d.industry_date||"—")+'</span></div></div><div id="flIndChart" class="qt-chart"></div></div>';
+
+  // 资金净流入/流出行业并排表
+  h += '<div class="qt-dual">';
+  [["行业资金净流入 TOP 10", d.industries_top_flow||[]], ["行业资金净流出 TOP 10", d.industries_bot_flow||[]]].forEach(([title, arr])=>{
+    h += '<div class="qt-box" style="margin-bottom:0"><div class="qt-box-hd"><span class="t">'+esc(title)+'</span></div>'+
+         '<div class="tbl-wrap" style="margin-top:4px"><table><thead><tr><th>行业</th><th>涨跌幅</th><th>净流入(亿)</th><th>成交占比</th></tr></thead><tbody>'+
+         arr.slice(0,10).map(x=>'<tr><td>'+esc(x.name)+'</td><td class="'+(x.pct_chg>=0?"up":"down")+'">'+(x.pct_chg>=0?"+":"")+x.pct_chg.toFixed(2)+'%</td>'+
+           '<td class="'+(x.net_flow_yi>=0?"up":"down")+'" style="font-weight:600">'+(x.net_flow_yi>=0?"+":"")+x.net_flow_yi.toFixed(2)+'</td><td>'+x.amt_share_pct.toFixed(2)+'%</td></tr>').join("")+
+         '</tbody></table></div></div>';
+  });
+  h += '</div>';
+  pane.innerHTML = h;
+
+  const el1 = document.getElementById("flSentChart");
+  if(el1 && (ser.dates||[]).length){
+    const c = echarts.init(el1); flowCharts.push(c);
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["涨停", "跌停", "炸板", "封板率%"] },
+      grid: { left: 46, right: 48, top: 34, bottom: 32 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: ser.dates, axisLabel: { color: "#888" } },
+      yAxis: [
+        { type: "value", axisLabel: { color: "#888" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+        { type: "value", min: 0, max: 100, axisLabel: { color: "#1f3050", formatter: "{value}%" }, splitLine: { show: false } }
+      ],
+      series: [
+        { name: "涨停", type: "bar", data: ser.zt, itemStyle: { color: "#d43f3a" } },
+        { name: "跌停", type: "bar", data: ser.dt, itemStyle: { color: "#3a9d3a" } },
+        { name: "炸板", type: "bar", data: ser.zb, itemStyle: { color: "#d97706" } },
+        { name: "封板率%", type: "line", yAxisIndex: 1, data: ser.seal_rate, showSymbol: false, lineStyle: { color: "#1f3050", width: 2 }, itemStyle: { color: "#1f3050" } }
+      ]
+    });
+  }
+  const el2 = document.getElementById("flIndChart");
+  const top15 = (d.industries_top_amt||[]).slice(0,15).reverse();
+  if(el2 && top15.length){
+    const c = echarts.init(el2); flowCharts.push(c);
+    c.setOption({
+      animation: false,
+      grid: { left: 86, right: 46, top: 12, bottom: 24 },
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: ps => {
+        const it = top15[ps[0].dataIndex];
+        return "<b>"+esc(it.name)+"</b><br>成交占比："+it.amt_share_pct+"%（"+it.amt_yi+"亿）<br>涨跌幅："+(it.pct_chg>=0?"+":"")+it.pct_chg+"%<br>净流入："+(it.net_flow_yi>=0?"+":"")+it.net_flow_yi+"亿";
+      }},
+      xAxis: { type: "value", axisLabel: { color: "#888", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      yAxis: { type: "category", data: top15.map(x=>x.name), axisLabel: { color: "#333", fontSize: 12 } },
+      series: [{ type: "bar", data: top15.map(x=>({ value: x.amt_share_pct, itemStyle: { color: x.pct_chg>=0 ? "#d43f3a" : "#3a9d3a" } })), label: { show: true, position: "right", fontSize: 11, formatter: "{c}%" } }]
+    });
+  }
+}
+
+// ---------- 2) 南向资金 ----------
+function renderFlowSouthbound(pane){
+  const d = flowData, lat = d.latest||{}, ser = d.series||{};
+  const upd = (d.updated_at||"").replace("T"," ").slice(0,16);
+  const fYi = v => v==null ? "—" : ((v>0?"+":"")+Number(v).toFixed(2)+" 亿");
+  const cls = v => v>0 ? "up" : (v<0 ? "down" : "flat");
+
+  let h = '<div class="qt-head"><span class="t">南向资金（港股通净流入与活跃股）</span><span class="upd">最新交易日 '+esc(lat.trade_date||"—")+' · 单位：亿港元 · 更新于 '+esc(upd)+'</span></div>';
+  h += flStatusWarn(d.status);
+  h += '<div class="qt-cards">';
+  h += '<div class="qt-card"><div class="nm">当日南向净流入</div><div class="val '+cls(lat.total_net)+'">'+fYi(lat.total_net)+'</div><div class="meta">沪港通 '+fYi(lat.sh_net)+' ｜ 深港通 '+fYi(lat.sz_net)+'</div></div>';
+  h += '<div class="qt-card"><div class="nm">近 5 个交易日累计</div><div class="val '+cls(lat.sum_5d)+'">'+fYi(lat.sum_5d)+'</div><div class="meta">短期跨境资金动量</div></div>';
+  h += '<div class="qt-card"><div class="nm">近 20 个交易日累计</div><div class="val '+cls(lat.sum_20d)+'">'+fYi(lat.sum_20d)+'</div><div class="meta">约 1 个月趋势流向</div></div>';
+  h += '<div class="qt-card"><div class="nm">近 60 个交易日累计</div><div class="val '+cls(lat.sum_60d)+'">'+fYi(lat.sum_60d)+'</div><div class="meta">约 1 个季度配置方向</div></div>';
+  h += '</div>';
+
+  const rgs = [["3m","近3月"],["6m","近6月"],["1y","近1年"],["3y","近3年"]];
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">南向每日净流入与区间累计曲线（亿港元）</span></div>'+
+       '<div class="ranges" style="margin:0">'+rgs.map(([k,lb])=>'<button class="rg'+(flowSbRange===k?' on':'')+'" data-fsbrg="'+k+'">'+lb+'</button>').join("")+'</div></div>'+
+       '<div id="flSbChart" class="qt-chart"></div></div>';
+
+  const top10 = d.top10 || [];
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">南向十大活跃成交股汇总（'+esc(d.top10_date||"—")+'）</span> <span class="s">沪深港股通同名个股已自动合并 · 按净买入排序</span></div></div>';
+  if(!top10.length){
+    h += '<div class="empty">暂无活跃股数据</div>';
+  }else{
+    h += '<div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>代码</th><th>名称</th><th>收盘(HK$)</th><th>涨跌幅</th><th>净买入(亿)</th><th>买入(亿)</th><th>卖出(亿)</th><th>通道</th></tr></thead><tbody>'+
+      top10.map(x=>'<tr><td>'+esc(x.code)+'</td><td style="font-weight:600">'+esc(x.name)+'</td><td>'+Number(x.close_px).toFixed(2)+'</td>'+
+        '<td class="'+cls(x.pct_chg)+'">'+(x.pct_chg>=0?"+":"")+Number(x.pct_chg).toFixed(2)+'%</td>'+
+        '<td class="'+cls(x.net_buy)+'" style="font-weight:700">'+(x.net_buy>=0?"+":"")+Number(x.net_buy).toFixed(2)+'</td>'+
+        '<td>'+Number(x.buy_amt).toFixed(2)+'</td><td>'+Number(x.sell_amt).toFixed(2)+'</td>'+
+        '<td style="color:var(--muted);font-size:12px">'+esc((x.markets||[]).join("+"))+'</td></tr>').join("")+
+      '</tbody></table></div>';
+  }
+  h += '</div>';
+  pane.innerHTML = h;
+  pane.querySelectorAll("[data-fsbrg]").forEach(btn=>{
+    btn.onclick = ()=>{ flowSbRange = btn.getAttribute("data-fsbrg"); renderFlowPane(); };
+  });
+
+  const el = document.getElementById("flSbChart");
+  const datesAll = ser.dates || [];
+  if(el && datesAll.length){
+    const sIdx = flSliceStart(datesAll, flowSbRange);
+    const dates = datesAll.slice(sIdx);
+    const daily = (ser.total_net||[]).slice(sIdx);
+    const cum = []; let acc = 0;
+    daily.forEach(v=>{ acc = Number((acc + (v||0)).toFixed(2)); cum.push(acc); });
+    const c = echarts.init(el); flowCharts.push(c);
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["当日净流入", "区间累计净流入"] },
+      grid: { left: 52, right: 56, top: 34, bottom: 52 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: [
+        { type: "value", axisLabel: { color: "#888" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+        { type: "value", axisLabel: { color: "#1f3050" }, splitLine: { show: false } }
+      ],
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 20, bottom: 6 }],
+      series: [
+        { name: "当日净流入", type: "bar", data: daily.map(v=>({ value: v, itemStyle: { color: v>=0 ? "#d43f3a" : "#3a9d3a" } })) },
+        { name: "区间累计净流入", type: "line", yAxisIndex: 1, data: cum, showSymbol: false, lineStyle: { color: "#1f3050", width: 2 }, itemStyle: { color: "#1f3050" } }
+      ]
+    });
+  }
+}
+
+// ---------- 3) 龙虎榜 ----------
+function renderFlowLhb(pane){
+  const d = flowData, dates = d.dates||[];
+  if(!flowLhbDate || !dates.includes(flowLhbDate)) flowLhbDate = dates[0] || "";
+  const day = (d.by_date||{})[flowLhbDate] || { count:0, inst_count:0, total_net_wan:0, inst_net_wan:0, items:[] };
+  const upd = (d.updated_at||"").replace("T"," ").slice(0,16);
+  const fYi = w => ((w>=0?"+":"")+(w/10000).toFixed(2)+" 亿");
+  const cls = v => v>0 ? "up" : (v<0 ? "down" : "flat");
+
+  let h = '<div class="qt-head"><span class="t">每日龙虎榜（机构与游资席位）</span><span class="upd">更新于 '+esc(upd)+'</span></div>';
+  h += flStatusWarn(d.status);
+
+  // 日期切换 + 筛选 + 搜索
+  h += '<div class="tech-bar" style="margin-bottom:10px">';
+  h += '<div class="ranges" style="margin:0">'+dates.map(dt=>'<button class="rg'+(flowLhbDate===dt?' on':'')+'" data-lhbdt="'+dt+'">'+dt+'</button>').join("")+'</div>';
+  h += '<div class="ranges" style="margin:0">'+[["all","全部"],["inst","仅看机构"],["seats","含席位明细"]].map(([k,lb])=>'<button class="rg'+(flowLhbFilter===k?' on':'')+'" data-lhbf="'+k+'">'+lb+'</button>').join("")+'</div>';
+  h += '<input class="tech-q" id="flLhbQ" placeholder="搜代码/名称/解读" value="'+esc(flowLhbQ)+'" style="width:160px">';
+  h += '</div>';
+
+  h += '<div class="qt-cards">';
+  h += '<div class="qt-card"><div class="nm">当日上榜个股（去重）</div><div class="val">'+day.count+' <span style="font-size:14px;font-weight:500">只</span></div><div class="meta">点击带“席位”标识行可展开前五营业部</div></div>';
+  h += '<div class="qt-card"><div class="nm">龙虎榜合计净买额</div><div class="val '+cls(day.total_net_wan)+'">'+fYi(day.total_net_wan)+'</div><div class="meta">上榜标的汇总买卖净额</div></div>';
+  h += '<div class="qt-card"><div class="nm">机构上榜家数</div><div class="val">'+day.inst_count+' <span style="font-size:14px;font-weight:500">只</span></div><div class="meta">当日出现“机构专用”席位的个股</div></div>';
+  h += '<div class="qt-card"><div class="nm">机构合计净买额</div><div class="val '+cls(day.inst_net_wan)+'">'+fYi(day.inst_net_wan)+'</div><div class="meta">机构专用席位买卖净额</div></div>';
+  h += '</div>';
+
+  let items = day.items || [];
+  if(flowLhbFilter==="inst") items = items.filter(x=>x.inst_net!=null);
+  else if(flowLhbFilter==="seats") items = items.filter(x=>x.seats);
+  if(flowLhbQ.trim()){
+    const q = flowLhbQ.trim().toLowerCase();
+    items = items.filter(x=>(x.code+x.name+(x.explain||"")).toLowerCase().includes(q));
+  }
+
+  h += '<div class="qt-box"><div class="qt-box-hd"><span class="t">上榜个股明细（'+items.length+' 只）</span> <span class="s">单位：万元 · 点击含“席位”行展开买卖前五</span></div>';
+  if(!items.length){
+    h += '<div class="empty">无符合条件的龙虎榜记录</div>';
+  }else{
+    h += '<div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>代码/名称</th><th>收盘</th><th>涨跌幅</th><th>龙虎榜净买(万)</th><th>机构净买(万)</th><th>机构买卖</th><th>解读</th></tr></thead><tbody>';
+    items.forEach(x=>{
+      const hasS = !!x.seats;
+      const isOpen = hasS && flowLhbOpen === x.code;
+      h += '<tr'+(hasS?' data-lhbopen="'+esc(x.code)+'" style="cursor:pointer"':'')+'>'+
+           '<td><b>'+esc(x.name)+'</b> <span style="color:var(--muted);font-size:11.5px">'+esc(x.code)+'</span>'+(hasS?' <span class="qt-badge ok" style="padding:1px 6px;font-size:10.5px">'+(isOpen?"收起":"席位")+'</span>':'')+'</td>'+
+           '<td>'+Number(x.close_px).toFixed(2)+'</td>'+
+           '<td class="'+cls(x.pct_chg)+'">'+(x.pct_chg>=0?"+":"")+Number(x.pct_chg).toFixed(2)+'%</td>'+
+           '<td class="'+cls(x.net_amt)+'" style="font-weight:700">'+(x.net_amt>=0?"+":"")+Number(x.net_amt).toFixed(0)+'</td>'+
+           '<td class="'+(x.inst_net!=null?cls(x.inst_net):"flat")+'" style="font-weight:600">'+(x.inst_net!=null?((x.inst_net>=0?"+":"")+Number(x.inst_net).toFixed(0)):"—")+'</td>'+
+           '<td>'+(x.inst_net!=null?(x.inst_buy_cnt+'买/'+x.inst_sell_cnt+'卖'):"—")+'</td>'+
+           '<td style="text-align:left;max-width:260px;white-space:normal;font-size:12px;color:var(--sec)">'+esc(x.explain||"—")+'</td></tr>';
+      if(isOpen){
+        const mkSide = (lb, arr) => '<div><div style="font-weight:600;margin-bottom:4px">'+lb+'</div>'+
+          (arr&&arr.length ? arr.map(s=>'<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:2px 0;border-bottom:1px dashed var(--border)"><span>'+esc(s.dept)+'</span><b class="'+cls(s.net)+'">'+(s.net>=0?"+":"")+Number(s.net).toFixed(0)+'万</b></div>').join("") : '<span style="font-size:12px;color:var(--muted)">无</span>')+'</div>';
+        h += '<tr><td colspan="7" style="background:#f9f8f4;text-align:left;white-space:normal"><div class="qt-dual" style="margin:4px 0">'+mkSide("买入前五席位", x.seats.buy)+mkSide("卖出前五席位", x.seats.sell)+'</div></td></tr>';
+      }
+    });
+    h += '</tbody></table></div>';
+  }
+  h += '</div>';
+  pane.innerHTML = h;
+
+  pane.querySelectorAll("[data-lhbdt]").forEach(b=> b.onclick=()=>{ flowLhbDate=b.getAttribute("data-lhbdt"); flowLhbOpen=""; renderFlowPane(); });
+  pane.querySelectorAll("[data-lhbf]").forEach(b=> b.onclick=()=>{ flowLhbFilter=b.getAttribute("data-lhbf"); renderFlowPane(); });
+  pane.querySelectorAll("[data-lhbopen]").forEach(tr=> tr.onclick=()=>{ const c=tr.getAttribute("data-lhbopen"); flowLhbOpen=(flowLhbOpen===c?"":c); renderFlowPane(); });
+  const qi = document.getElementById("flLhbQ");
+  if(qi) qi.oninput = e => { flowLhbQ = e.target.value; renderFlowPane(); };
+}
+
+// ---------- 4) 衍生品·大宗 ----------
+function renderFlowDerivatives(pane){
+  const d = flowData, fut = d.futures||{}, opt = d.options||{}, bt = d.block_trade||{};
+  const upd = (d.updated_at||"").replace("T"," ").slice(0,16);
+  const cls = v => v>0 ? "up" : (v<0 ? "down" : "flat");
+
+  let h = '<div class="qt-head"><span class="t">机构与衍生品风向标（股指期货贴水 · 期权 PCR · 大宗交易）</span><span class="upd">更新于 '+esc(upd)+'</span></div>';
+  h += flStatusWarn(d.status);
+
+  // 4A) 四大股指期货升贴水
+  const fMeta = [["IF","沪深300 (IF)"],["IH","上证50 (IH)"],["IC","中证500 (IC)"],["IM","中证1000 (IM)"]];
+  h += '<div class="qt-cards">';
+  fMeta.forEach(([sym, nm])=>{
+    const x = (fut.latest||{})[sym];
+    h += '<div class="qt-card"><div class="nm">'+esc(nm)+' 主力升贴水</div>'+
+         '<div class="val '+(x?cls(x.pct):"")+'">'+(x?((x.pct>=0?"+":"")+Number(x.pct).toFixed(2)+"%"):"—")+'</div>'+
+         '<div class="meta">'+(x?('点数 '+(x.pts>=0?"+":"")+Number(x.pts).toFixed(1)+' · 期货 '+x.fut+' / 现货 '+x.spot+'<br>日期 '+x.trade_date):"暂无数据")+'</div></div>';
+  });
+  h += '</div>';
+
+  const rgs = [["3m","近3月"],["6m","近6月"],["1y","近1年"],["all","全部"]];
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">四大股指期货主力升贴水率走势（%）</span> <span class="s">负数 = 期货贴水（对冲需求强/偏谨慎），正数 = 升水</span></div>'+
+       '<div class="ranges" style="margin:0">'+rgs.map(([k,lb])=>'<button class="rg'+(flowFutRange===k?' on':'')+'" data-ffrg="'+k+'">'+lb+'</button>').join("")+'</div></div>'+
+       '<div id="flFutChart" class="qt-chart-sm"></div></div>';
+
+  // 4B) 上交所 ETF 期权 PCR
+  const oMeta = [["510050","上证50ETF"],["510300","沪深300ETF"],["510500","中证500ETF"],["588000","科创50ETF"]];
+  h += '<div class="qt-cards">';
+  oMeta.forEach(([code, nm])=>{
+    const x = (opt.latest||{})[code];
+    h += '<div class="qt-card"><div class="nm">'+esc(nm)+' 期权成交 PCR</div>'+
+         '<div class="val">'+(x?(Number(x.vol_pcr).toFixed(1)+"%"):"—")+'</div>'+
+         '<div class="meta">'+(x?('持仓 PCR <b>'+Number(x.oi_pcr).toFixed(1)+'%</b> · 日期 '+x.trade_date+'<br>成交 '+(x.vol/1e4).toFixed(1)+'万张'):"暂无数据")+'</div></div>';
+  });
+  h += '</div>';
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">ETF 期权成交量 PCR 走势（认沽 ÷ 认购 %）</span> <span class="s">越高表示看跌对冲/避险需求越强</span></div></div><div id="flPcrChart" class="qt-chart-sm"></div></div>';
+
+  // 4C) 大宗交易精选
+  const btMap = { inst: bt.inst_items||[], prem: bt.prem_items||[], top: bt.top_items||[] };
+  const btRows = btMap[flowBtTab] || [];
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">大宗交易风向标（'+esc(bt.trade_date||"—")+'）</span> '+
+       '<span class="s">A股共 '+(bt.count||0)+' 笔 · 总额 '+(bt.total_amt_yi||0)+' 亿 · 均折溢价 '+(bt.avg_prem_pct>=0?"+":"")+(bt.avg_prem_pct||0)+'% · 机构接盘 '+(bt.inst_count||0)+' 笔('+(bt.inst_amt_yi||0)+'亿)</span></div>'+
+       '<div class="ranges" style="margin:0">'+
+       '<button class="rg'+(flowBtTab==="inst"?" on":"")+'" data-fbtt="inst">机构接盘 ('+(bt.inst_items||[]).length+')</button>'+
+       '<button class="rg'+(flowBtTab==="prem"?" on":"")+'" data-fbtt="prem">溢价/微折价 ('+(bt.prem_items||[]).length+')</button>'+
+       '<button class="rg'+(flowBtTab==="top"?" on":"")+'" data-fbtt="top">大额 TOP 40</button>'+
+       '</div></div>';
+  if(!btRows.length){
+    h += '<div class="empty">当日暂无符合条件的大宗交易</div>';
+  }else{
+    h += '<div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>代码/名称</th><th>成交价</th><th>收盘价</th><th>折溢价率</th><th>成交额(万)</th><th>买方营业部</th><th>卖方营业部</th></tr></thead><tbody>'+
+      btRows.map(x=>'<tr><td><b>'+esc(x.name)+'</b> <span style="color:var(--muted);font-size:11.5px">'+esc(x.code)+'</span></td>'+
+        '<td>'+Number(x.deal_px).toFixed(2)+'</td><td>'+Number(x.close_px).toFixed(2)+'</td>'+
+        '<td class="'+cls(x.prem_pct)+'" style="font-weight:700">'+(x.prem_pct>=0?"+":"")+Number(x.prem_pct).toFixed(2)+'%</td>'+
+        '<td style="font-weight:600">'+Number(x.deal_amt_wan).toFixed(0)+'</td>'+
+        '<td style="text-align:left;max-width:200px;overflow:hidden;text-overflow:ellipsis">'+(x.is_inst_buy?'<b style="color:var(--navy)">'+esc(x.buyer)+'</b>':esc(x.buyer))+'</td>'+
+        '<td style="text-align:left;max-width:200px;overflow:hidden;text-overflow:ellipsis;color:var(--sec)">'+esc(x.seller)+'</td></tr>').join("")+
+      '</tbody></table></div>';
+  }
+  h += '</div>';
+  pane.innerHTML = h;
+
+  pane.querySelectorAll("[data-ffrg]").forEach(b=> b.onclick=()=>{ flowFutRange=b.getAttribute("data-ffrg"); renderFlowPane(); });
+  pane.querySelectorAll("[data-fbtt]").forEach(b=> b.onclick=()=>{ flowBtTab=b.getAttribute("data-fbtt"); renderFlowPane(); });
+
+  // 绘期货贴水图
+  const elF = document.getElementById("flFutChart");
+  const fDatesAll = fut.dates || [];
+  if(elF && fDatesAll.length){
+    const sIdx = flSliceStart(fDatesAll, flowFutRange);
+    const dates = fDatesAll.slice(sIdx);
+    const c = echarts.init(elF); flowCharts.push(c);
+    const cols = { IF:"#1f3050", IH:"#2d8a8a", IC:"#d97706", IM:"#d43f3a" };
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["IF","IH","IC","IM"] },
+      grid: { left: 48, right: 24, top: 30, bottom: 28 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: dates, axisLabel: { color: "#888" } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: "#888", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      series: ["IF","IH","IC","IM"].map(sym=>({
+        name: sym, type: "line", data: ((fut.pct||{})[sym]||[]).slice(sIdx), showSymbol: false, connectNulls: true,
+        lineStyle: { color: cols[sym], width: 1.7 }, itemStyle: { color: cols[sym] },
+        markLine: sym==="IF" ? { symbol:"none", silent:true, data:[{ yAxis:0, lineStyle:{ color:"#999", type:"dashed", width:1 } }] } : undefined
+      }))
+    });
+  }
+
+  // 绘期权 PCR 图
+  const elP = document.getElementById("flPcrChart");
+  const pDates = opt.dates || [];
+  if(elP && pDates.length){
+    const c = echarts.init(elP); flowCharts.push(c);
+    const pCols = { "510050":"#1f3050", "510300":"#d43f3a", "510500":"#d97706", "588000":"#2d8a8a" };
+    const pNames = { "510050":"50ETF", "510300":"300ETF", "510500":"500ETF", "588000":"科创50ETF" };
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: Object.values(pNames) },
+      grid: { left: 48, right: 24, top: 30, bottom: 28 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: pDates, axisLabel: { color: "#888" } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: "#888", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      series: ["510050","510300","510500","588000"].map(cd=>({
+        name: pNames[cd], type: "line", data: ((opt.vol_pcr||{})[cd]||[]), showSymbol: false, connectNulls: true,
+        lineStyle: { color: pCols[cd], width: 1.8 }, itemStyle: { color: pCols[cd] },
+        markLine: cd==="510300" ? { symbol:"none", silent:true, data:[{ yAxis:100, lineStyle:{ color:"#999", type:"dashed", width:1 }, label:{ formatter:"100% 平衡", fontSize:10.5 } }] } : undefined
+      }))
     });
   }
 }
