@@ -74,6 +74,91 @@ def export_sentiment(conn, out_dir):
                 "up_cnt": r[4], "down_cnt": r[5], "amt_share_pct": r[6],
             })
 
+    # 主力资金净流入（近 120 交易日）
+    main_flow = None
+    try:
+        ff_rows = conn.execute(
+            "SELECT trade_date, main_net_yi, super_net_yi, big_net_yi, mid_net_yi, small_net_yi, main_ratio_pct FROM main_fund_flow ORDER BY trade_date ASC"
+        ).fetchall()[-120:]
+        if ff_rows:
+            last_f = ff_rows[-1]
+            main_flow = {
+                "latest": {
+                    "trade_date": last_f[0], "main_net_yi": last_f[1],
+                    "super_net_yi": last_f[2], "big_net_yi": last_f[3],
+                    "mid_net_yi": last_f[4], "small_net_yi": last_f[5],
+                    "main_ratio_pct": last_f[6],
+                    "sum_5d": round(sum(x[1] or 0.0 for x in ff_rows[-5:]), 2),
+                    "sum_20d": round(sum(x[1] or 0.0 for x in ff_rows[-20:]), 2),
+                },
+                "dates": [x[0] for x in ff_rows],
+                "main_net": [x[1] for x in ff_rows],
+                "super_net": [x[2] for x in ff_rows],
+                "big_net": [x[3] for x in ff_rows],
+            }
+    except sqlite3.OperationalError:
+        pass
+
+    # 大盘股 vs 小盘股风格对比（沪深300/上证50/中证500/中证1000/国证2000）
+    style = None
+    try:
+        st_meta = [
+            ("sh000016", "上证50", "超大盘"),
+            ("sh000300", "沪深300", "大盘"),
+            ("sh000905", "中证500", "中盘"),
+            ("sh000852", "中证1000", "小盘"),
+            ("sz399303", "国证2000", "微盘/小盘"),
+        ]
+        st_map = {s[0]: {} for s in st_meta}
+        for r in conn.execute("SELECT trade_date, sym, close_px, pct_chg FROM style_index ORDER BY trade_date ASC").fetchall():
+            if r[1] in st_map:
+                st_map[r[1]][r[0]] = (r[2], r[3])
+        all_st_dates = sorted(set().union(*[set(m.keys()) for m in st_map.values()]))[-250:]
+        if all_st_dates:
+            summary = []
+            for sym, nm, grp in st_meta:
+                mp = st_map[sym]
+                ds = sorted(mp.keys())
+                if not ds:
+                    continue
+                ld = ds[-1]
+                c_now, pct_1d = mp[ld]
+                def _ret_n(n):
+                    if len(ds) <= n:
+                        return None
+                    c0 = mp[ds[-1 - n]][0]
+                    return round((c_now / c0 - 1.0) * 100.0, 2) if c0 > 0 else None
+                summary.append({
+                    "sym": sym, "name": nm, "group": grp, "trade_date": ld,
+                    "close": c_now, "pct_1d": pct_1d,
+                    "pct_5d": _ret_n(5), "pct_20d": _ret_n(20), "pct_60d": _ret_n(60),
+                })
+            # 构造近 1 年归一化净值（起点 = 100）及小盘/大盘比值 (中证1000 / 沪深300)
+            def _norm100(sym):
+                vals = [st_map[sym].get(d, (None, None))[0] for d in all_st_dates]
+                base = next((v for v in vals if v and v > 0), None)
+                if not base:
+                    return [None] * len(all_st_dates)
+                return [round(v / base * 100.0, 2) if v else None for v in vals]
+            n300 = _norm100("sh000300")
+            n1000 = _norm100("sh000852")
+            n2000 = _norm100("sz399303")
+            ratio_1000_300 = [
+                round(a / b * 100.0, 2) if (a and b) else None
+                for a, b in zip(n1000, n300)
+            ]
+            style = {
+                "trade_date": all_st_dates[-1],
+                "summary": summary,
+                "dates": all_st_dates,
+                "norm_300": n300,
+                "norm_1000": n1000,
+                "norm_2000": n2000,
+                "ratio_1000_300": ratio_1000_300,
+            }
+    except sqlite3.OperationalError:
+        pass
+
     payload = {
         "updated_at": _now(),
         "status": _run_status(conn, "sentiment"),
@@ -82,6 +167,8 @@ def export_sentiment(conn, out_dir):
         "industries_top_amt": industries[:20],
         "industries_top_flow": sorted(industries, key=lambda x: x["net_flow_yi"], reverse=True)[:12],
         "industries_bot_flow": sorted(industries, key=lambda x: x["net_flow_yi"])[:12],
+        "main_flow": main_flow,
+        "style": style,
         "series": {
             "dates": [r[0] for r in rows],
             "zt": [r[1] for r in rows],
@@ -303,6 +390,9 @@ def run_selftest():
         conn.execute("INSERT INTO futures_basis VALUES ('2026-12-08','IC',6402.8,6479.9,-77.1,-1.19)")
         conn.execute("INSERT INTO option_pcr VALUES ('2026-12-08','510300','沪深300ETF',74.89,73.36,535892,1264883)")
         conn.execute("INSERT INTO block_trade VALUES ('2026-12-08',1,'600519','贵州茅台',1520.0,1510.0,0.66,5200.0,'机构专用','华泰证券',1)")
+        conn.execute("INSERT INTO main_fund_flow VALUES ('2026-12-08',-275.34,-102.08,-173.26,22.60,252.74,-4.01)")
+        conn.execute("INSERT INTO style_index VALUES ('2026-12-08','sh000300',3995.85,-0.45)")
+        conn.execute("INSERT INTO style_index VALUES ('2026-12-08','sh000852',6115.92,-0.96)")
         conn.commit()
         conn.close()
         run_export(db, out)

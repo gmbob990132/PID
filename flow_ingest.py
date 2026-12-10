@@ -152,6 +152,22 @@ def init_db(db_path=DB_PATH):
             is_inst_buy INTEGER,
             PRIMARY KEY (trade_date, seq)
         );
+        CREATE TABLE IF NOT EXISTS main_fund_flow (
+            trade_date TEXT PRIMARY KEY,
+            main_net_yi REAL,
+            super_net_yi REAL,
+            big_net_yi REAL,
+            mid_net_yi REAL,
+            small_net_yi REAL,
+            main_ratio_pct REAL
+        );
+        CREATE TABLE IF NOT EXISTS style_index (
+            trade_date TEXT NOT NULL,
+            sym TEXT NOT NULL,
+            close_px REAL,
+            pct_chg REAL,
+            PRIMARY KEY (trade_date, sym)
+        );
         CREATE TABLE IF NOT EXISTS run_log (
             module TEXT PRIMARY KEY,
             last_ok_date TEXT,
@@ -199,14 +215,14 @@ def recent_weekdays(n=10):
 def ingest_sentiment(conn):
     import akshare as ak
 
-    # 1) 寻找最近有涨停池数据的交易日（首次回填最近 10 个工作日，后续补最近 3 天）
+    # 1) 寻找最近有涨停池数据的交易日（首次回填近 15 个工作日；之后始终刷新最近 3 个工作日，确保午盘快照在盘后被收盘覆盖）
     existing = {r[0] for r in conn.execute("SELECT trade_date FROM sentiment_daily").fetchall()}
     scan_days = recent_weekdays(15 if len(existing) < 5 else 4)
     latest_td = None
 
-    for ymd in scan_days:
+    for idx_d, ymd in enumerate(scan_days):
         td = f"{ymd[:4]}-{ymd[4:6]}-{ymd[6:8]}"
-        if td in existing and latest_td is not None:
+        if idx_d >= 3 and td in existing and latest_td is not None:
             continue
         try:
             df_zt = ak.stock_zt_pool_em(date=ymd)
@@ -311,6 +327,75 @@ def ingest_sentiment(conn):
         except Exception as e:
             print(f"  [情绪] 同花顺行业板块获取失败（不阻断）: {e}")
 
+    # 3) 两市主力资金净流入（东方财富 fflow/daykline，近 120 交易日 + 午盘实时）
+    try:
+        u_ff = (
+            "https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get"
+            "?lmt=120&klt=101&secid=1.000001&secid2=0.399001"
+            "&fields1=f1,f2,f3,f7&fields2=f51,f52,f53,f54,f55,f56,f57"
+        )
+        r_ff = _get_json(u_ff, timeout=15)
+        ff_rows = []
+        for line in ((r_ff.get("data") or {}).get("klines")) or []:
+            p = line.split(",")
+            if len(p) >= 7:
+                ff_rows.append((
+                    p[0][:10],
+                    round(_num(p[1]) / 1e8, 2),  # 主力净流入(亿)
+                    round(_num(p[5]) / 1e8, 2),  # 超大单(亿)
+                    round(_num(p[4]) / 1e8, 2),  # 大单(亿)
+                    round(_num(p[3]) / 1e8, 2),  # 中单(亿)
+                    round(_num(p[2]) / 1e8, 2),  # 小单(亿)
+                    round(_num(p[6]), 2),        # 主力净流入占比(%)
+                ))
+        if ff_rows:
+            conn.executemany(
+                "INSERT OR REPLACE INTO main_fund_flow VALUES (?, ?, ?, ?, ?, ?, ?)",
+                ff_rows,
+            )
+            conn.commit()
+            print(f"  [主力资金] 入库 {len(ff_rows)} 日，最新 {ff_rows[-1][0]} 主力 {ff_rows[-1][1]:+.2f} 亿")
+    except Exception as e:
+        print(f"  [主力资金] 获取失败（不阻断）: {e}")
+
+    # 4) 大盘股 vs 小盘股风格指数（沪深300/上证50/中证500/中证1000/国证2000，近 1 年历史 + 午盘实时）
+    try:
+        style_syms = ["sh000300", "sh000016", "sh000905", "sh000852", "sz399303"]
+        start_st = (datetime.now(CN_TZ).date() - timedelta(days=400)).isoformat()
+        st_rows = []
+        for sym in style_syms:
+            mp = _fetch_tencent_index(sym, start_st)
+            sds = sorted(mp.keys())
+            for i_s, d_s in enumerate(sds):
+                px = mp[d_s]
+                prev_px = mp[sds[i_s - 1]] if i_s > 0 else 0.0
+                pct = round((px / prev_px - 1.0) * 100.0, 2) if prev_px > 0 else 0.0
+                st_rows.append((d_s, sym, round(px, 2), pct))
+        # 叠加腾讯实时行情（确保 12:05 午盘有当日最新涨跌幅）
+        req_q = Request("https://qt.gtimg.cn/q=" + ",".join(style_syms), headers={"User-Agent": UA})
+        with urlopen(req_q, timeout=12) as rq:
+            txt_q = rq.read().decode("gbk", "ignore")
+        for line in txt_q.strip().splitlines():
+            p = line.split("~")
+            if len(p) > 32:
+                sym = line.split("=")[0].replace("v_", "").strip()
+                d_raw = p[30][:8]
+                if len(d_raw) == 8 and d_raw.isdigit():
+                    d_iso = f"{d_raw[:4]}-{d_raw[4:6]}-{d_raw[6:8]}"
+                    px = _num(p[3])
+                    pct = round(_num(p[32]), 2)
+                    if px > 0 and sym in style_syms:
+                        st_rows.append((d_iso, sym, round(px, 2), pct))
+        if st_rows:
+            conn.executemany(
+                "INSERT OR REPLACE INTO style_index (trade_date, sym, close_px, pct_chg) VALUES (?, ?, ?, ?)",
+                st_rows,
+            )
+            conn.commit()
+            print(f"  [大小盘对比] 入库 {len(st_rows)} 条，最新 {max(x[0] for x in st_rows)}")
+    except Exception as e:
+        print(f"  [大小盘对比] 获取失败（不阻断）: {e}")
+
     if not latest_td:
         raise RuntimeError("未获取到任何涨停池交易日数据")
     log_run(conn, "sentiment", "ok", latest_td, f"最新情绪日 {latest_td}")
@@ -364,6 +449,33 @@ def ingest_southbound(conn):
     )
     conn.commit()
     latest_td = max(by_day.keys())
+
+    # 叠加东财实时南向净流入（支持 12:05 午盘实时更新当日数据，盘后由历史接口覆盖）
+    try:
+        r_rt = _get_json(
+            "https://push2.eastmoney.com/api/qt/kamt/get?fields1=f1,f2,f3,f4&fields2=f51,f52,f53,f54,f55,f56,f62,f63",
+            timeout=12,
+        )
+        rt_d = r_rt.get("data") or {}
+        sh_rt = rt_d.get("sh2hk") or {}
+        sz_rt = rt_d.get("sz2hk") or {}
+        d_sh = str(sh_rt.get("date2") or "")[:10]
+        d_sz = str(sz_rt.get("date2") or "")[:10]
+        # 只有盘中或当日已有成交（buySellAmt > 0）且日期比历史接口更新时才写入午盘实时值
+        if d_sh and d_sh == d_sz and d_sh > latest_td and (_num(sh_rt.get("buySellAmt")) > 0 or _num(sz_rt.get("buySellAmt")) > 0):
+            # netBuyAmt 单位为万元，除以 10000 转为亿港元
+            sh_n = round(_num(sh_rt.get("netBuyAmt")) / 10000.0, 2)
+            sz_n = round(_num(sz_rt.get("netBuyAmt")) / 10000.0, 2)
+            tot_n = round(sh_n + sz_n, 2)
+            conn.execute(
+                "INSERT OR REPLACE INTO southbound_daily (trade_date, sh_net, sz_net, total_net, sh_buy, sh_sell, sz_buy, sz_sell) VALUES (?, ?, ?, ?, NULL, NULL, NULL, NULL)",
+                (d_sh, sh_n, sz_n, tot_n),
+            )
+            conn.commit()
+            latest_td = d_sh
+            print(f"  [南向午盘实时] {d_sh} 合计 {tot_n:+.2f} 亿港元（沪 {sh_n:+.2f} / 深 {sz_n:+.2f}）")
+    except Exception as e:
+        print(f"  [南向实时] 获取失败（不阻断）: {e}")
 
     # 南向十大活跃成交股（拉最近 100 条 ≈ 最近 5 个交易日）
     u_top = (
@@ -567,6 +679,48 @@ def ingest_derivatives_and_block(conn):
             d_max = max(x[0] for x in basis_rows)
             ok_dates.append(d_max)
             print(f"[股指期货贴水] 入库 {len(basis_rows)} 条，最新 {d_max}")
+
+        # 叠加新浪实时股指期货 & 现货行情（确保 12:05 午盘实时刷新当日升贴水）
+        try:
+            u_rt = "https://hq.sinajs.cn/list=CFF_RE_IF0,CFF_RE_IH0,CFF_RE_IC0,CFF_RE_IM0,sh000300,sh000016,sh000905,sh000852"
+            req_rt = Request(u_rt, headers={"User-Agent": UA, "Referer": "https://finance.sina.com.cn"})
+            with urlopen(req_rt, timeout=12) as rr:
+                lines_rt = rr.read().decode("gbk", "ignore").strip().splitlines()
+            rt_vals = {}
+            rt_date = None
+            for ln in lines_rt:
+                if "=" not in ln or '"' not in ln:
+                    continue
+                k = ln.split("=")[0].replace("var hq_str_", "").strip()
+                parts = ln.split('"')[1].split(",")
+                if k.startswith("CFF_RE_") and len(parts) > 36:
+                    px = _num(parts[3])
+                    if px > 0:
+                        rt_vals[k] = px
+                        if parts[36] and len(parts[36]) == 10:
+                            rt_date = parts[36]
+                elif k.startswith("sh") and len(parts) > 30:
+                    px = _num(parts[3])
+                    if px > 0:
+                        rt_vals[k] = px
+                        if not rt_date and parts[30] and len(parts[30]) == 10:
+                            rt_date = parts[30]
+            if rt_date:
+                rt_rows = []
+                for sym, fc_k, sc_k in [("IF", "CFF_RE_IF0", "sh000300"), ("IH", "CFF_RE_IH0", "sh000016"), ("IC", "CFF_RE_IC0", "sh000905"), ("IM", "CFF_RE_IM0", "sh000852")]:
+                    fc, sc = rt_vals.get(fc_k, 0.0), rt_vals.get(sc_k, 0.0)
+                    if fc > 0 and sc > 0:
+                        rt_rows.append((rt_date, sym, round(fc, 2), round(sc, 2), round(fc - sc, 2), round((fc / sc - 1.0) * 100.0, 3)))
+                if rt_rows:
+                    conn.executemany(
+                        "INSERT OR REPLACE INTO futures_basis (trade_date, sym, fut_close, spot_close, basis_pts, basis_pct) VALUES (?, ?, ?, ?, ?, ?)",
+                        rt_rows,
+                    )
+                    conn.commit()
+                    ok_dates.append(rt_date)
+                    print(f"  [期指午盘实时] {rt_date} 已刷新 {len(rt_rows)} 个主力合约升贴水")
+        except Exception as e_rt:
+            print(f"  [期指实时] 刷新失败（不阻断）: {e_rt}")
     except Exception as e:
         print(f"  [股指期货贴水] 失败: {e}")
 
@@ -683,9 +837,14 @@ def run_selftest():
         conn.execute("INSERT INTO futures_basis VALUES ('2026-12-08','IC',6402.8,6479.9,-77.1,-1.19)")
         conn.execute("INSERT INTO option_pcr VALUES ('2026-12-08','510300','沪深300ETF',74.89,73.36,535892,1264883)")
         conn.execute("INSERT INTO block_trade VALUES ('2026-12-08',1,'600519','贵州茅台',1520.0,1510.0,0.66,5200.0,'机构专用','华泰证券',1)")
+        conn.execute("INSERT INTO main_fund_flow VALUES ('2026-12-08',-275.34,-102.08,-173.26,22.60,252.74,-4.01)")
+        conn.execute("INSERT INTO style_index VALUES ('2026-12-08','sh000300',3995.85,-0.45)")
+        conn.execute("INSERT INTO style_index VALUES ('2026-12-08','sh000852',6115.92,-0.96)")
         log_run(conn, "sentiment", "ok", "2026-12-08", "selftest")
         conn.commit()
         assert conn.execute("SELECT COUNT(*) FROM sentiment_daily").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM main_fund_flow").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM style_index").fetchone()[0] == 2
         assert conn.execute("SELECT COUNT(*) FROM futures_basis").fetchone()[0] == 1
         conn.close()
     print("[selftest] flow_ingest 数据库建表与读写自检通过 ✓")
@@ -694,19 +853,23 @@ def run_selftest():
 def main():
     ap = argparse.ArgumentParser(description="资金·情绪模块每日采集脚本")
     ap.add_argument("--selftest", action="store_true", help="离线自检")
+    ap.add_argument("--midday", action="store_true", help="午盘模式（仅跑情绪温度、南向资金、衍生品大宗，跳过盘后龙虎榜）")
     args = ap.parse_args()
     if args.selftest:
         run_selftest()
         return
 
+    tasks = [
+        ("sentiment", ingest_sentiment),
+        ("southbound", ingest_southbound),
+        ("derivatives", ingest_derivatives_and_block),
+    ]
+    if not args.midday:
+        tasks.insert(2, ("lhb", ingest_lhb))
+
     conn = init_db(DB_PATH)
     try:
-        for mod_name, fn in [
-            ("sentiment", ingest_sentiment),
-            ("southbound", ingest_southbound),
-            ("lhb", ingest_lhb),
-            ("derivatives", ingest_derivatives_and_block),
-        ]:
+        for mod_name, fn in tasks:
             try:
                 fn(conn)
             except Exception as e:

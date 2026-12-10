@@ -3458,19 +3458,22 @@ function renderFlowPane(){
 
 // ---------- 1) 情绪温度 ----------
 function renderFlowSentiment(pane){
-  const d = flowData, lat = d.latest||{}, ser = d.series||{};
+  const d = flowData, lat = d.latest||{}, ser = d.series||{}, mf = d.main_flow||null, st = d.style||null;
   const upd = (d.updated_at||"").replace("T"," ").slice(0,16);
   const up = lat.up_cnt||0, dn = lat.down_cnt||0, totUd = up + dn;
   const upPct = totUd > 0 ? Math.round(up / totUd * 100) : 50;
   const topInd = (d.industries_top_amt||[])[0];
   const lbPairs = Object.entries(lat.lb_dist||{}).sort((a,b)=>Number(b[0])-Number(a[0])).slice(0,5).map(([k,v])=>k+"板:"+v).join(" · ");
+  const cls = v => v>0 ? "up" : (v<0 ? "down" : "flat");
+  const fPct = v => v==null ? "—" : ((v>0?"+":"")+Number(v).toFixed(2)+"%");
+  const fYi = v => v==null ? "—" : ((v>0?"+":"")+Number(v).toFixed(2)+" 亿");
 
-  let h = '<div class="qt-head"><span class="t">A 股情绪温度与行业拥挤度</span><span class="upd">最新交易日 '+esc(lat.trade_date||"—")+' · 更新于 '+esc(upd)+'</span></div>';
+  let h = '<div class="qt-head"><span class="t">A 股情绪温度 · 主力资金 · 大小盘对比</span><span class="upd">最新交易日 '+esc(lat.trade_date||"—")+' · 更新于 '+esc(upd)+'</span></div>';
   h += flStatusWarn(d.status);
   h += '<div class="qt-cards">';
-  h += '<div class="qt-card"><div class="nm">涨停 / 跌停家数</div>'+
+  h += '<div class="qt-card"><div class="nm">涨停 / 跌停（非ST）</div>'+
        '<div class="val"><span class="up">'+(lat.zt_cnt??"—")+'</span> <span style="font-size:16px;color:var(--muted)">/</span> <span class="down">'+(lat.dt_cnt??"—")+'</span></div>'+
-       '<div class="meta">炸板 <b>'+(lat.zb_cnt??"—")+'</b> 只 · 封板成功率 <b>'+(lat.seal_rate!=null?lat.seal_rate.toFixed(1)+"%":"—")+'</b></div></div>';
+       '<div class="meta">炸板 <b>'+(lat.zb_cnt??"—")+'</b> 只 · 封板成功率 <b>'+(lat.seal_rate!=null?lat.seal_rate.toFixed(1)+"%":"—")+'</b><br>不含 ST 股与北交所</div></div>';
 
   h += '<div class="qt-card"><div class="nm">最高连板 & 昨涨停溢价</div>'+
        '<div class="val">'+(lat.max_lb??"—")+' <span style="font-size:14px;font-weight:500">连板</span></div>'+
@@ -3479,15 +3482,47 @@ function renderFlowSentiment(pane){
   h += '<div class="qt-card"><div class="nm">全市场涨跌宽度</div>'+
        '<div class="val" style="font-size:21px"><span class="up">'+up+'涨</span> <span style="color:var(--muted);font-size:14px">/</span> <span class="down">'+dn+'跌</span></div>'+
        '<div class="qt-alloc"><div class="a" style="width:'+upPct+'%;background:var(--up)"></div><div class="b" style="width:'+(100-upPct)+'%;background:var(--down)"></div></div>'+
-       '<div class="meta">上涨家数占比 <b>'+upPct+'%</b>（同花顺90行业汇总）</div></div>';
+       '<div class="meta">上涨家数占比 <b>'+upPct+'%</b> · 成交 '+(lat.total_amt_yi!=null?(lat.total_amt_yi/10000).toFixed(2)+"万亿":"—")+'</div></div>';
 
-  h += '<div class="qt-card"><div class="nm">行业汇总成交额 & 最热拥挤度</div>'+
-       '<div class="val">'+(lat.total_amt_yi!=null?(lat.total_amt_yi/10000).toFixed(2):"—")+' <span style="font-size:13px;font-weight:500;color:var(--sec)">万亿</span></div>'+
-       '<div class="meta">'+(topInd?('成交第一：<b>'+esc(topInd.name)+'</b>（占 '+topInd.amt_share_pct+'%，'+(topInd.pct_chg>=0?"+":"")+topInd.pct_chg+'%）'):"—")+'</div></div>';
+  if(mf && mf.latest){
+    const ml = mf.latest;
+    h += '<div class="qt-card"><div class="nm">两市主力资金净流入</div>'+
+         '<div class="val '+cls(ml.main_net_yi)+'">'+fYi(ml.main_net_yi)+'</div>'+
+         '<div class="meta">超大单 <b class="'+cls(ml.super_net_yi)+'">'+fYi(ml.super_net_yi)+'</b> · 大单 <b class="'+cls(ml.big_net_yi)+'">'+fYi(ml.big_net_yi)+'</b><br>近5日 <b class="'+cls(ml.sum_5d)+'">'+fYi(ml.sum_5d)+'</b> ｜ 近20日 <b class="'+cls(ml.sum_20d)+'">'+fYi(ml.sum_20d)+'</b></div></div>';
+  }else{
+    h += '<div class="qt-card"><div class="nm">行业汇总成交额 & 最热拥挤度</div>'+
+         '<div class="val">'+(lat.total_amt_yi!=null?(lat.total_amt_yi/10000).toFixed(2):"—")+' <span style="font-size:13px;font-weight:500;color:var(--sec)">万亿</span></div>'+
+         '<div class="meta">'+(topInd?('成交第一：<b>'+esc(topInd.name)+'</b>（占 '+topInd.amt_share_pct+'%，'+(topInd.pct_chg>=0?"+":"")+topInd.pct_chg+'%）'):"—")+'</div></div>';
+  }
   h += '</div>';
 
-  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">涨停 / 跌停 / 炸板家数与封板成功率</span></div></div><div id="flSentChart" class="qt-chart"></div></div>';
-  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">行业成交额占比 TOP 15（拥挤度）</span> <span class="s">日期 '+esc(d.industry_date||"—")+'</span></div></div><div id="flIndChart" class="qt-chart"></div></div>';
+  // 主力资金净流入趋势图（近 120 交易日）
+  if(mf && (mf.dates||[]).length){
+    h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">两市主力资金每日净流入（亿元）</span> <span class="s">近 '+mf.dates.length+' 个交易日 · 柱图为主力合计，折线为超大单</span></div></div><div id="flMainFlowChart" class="qt-chart-sm"></div></div>';
+  }
+
+  // 大盘股 vs 小盘股风格对比
+  if(st && (st.summary||[]).length){
+    const s300 = st.summary.find(x=>x.sym==="sh000300");
+    const s1000 = st.summary.find(x=>x.sym==="sh000852");
+    let styleBadge = "";
+    if(s300 && s1000){
+      const diff = Number((s1000.pct_1d - s300.pct_1d).toFixed(2));
+      const isSmall = diff >= 0;
+      styleBadge = '<span class="qt-badge '+(isSmall?"act":"ok")+'">'+(isSmall?"小盘占优":"大盘占优")+'（中证1000 − 沪深300：'+(diff>=0?"+":"")+diff.toFixed(2)+'%）</span>';
+    }
+    h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">大盘股 vs 小盘股风格对比</span> <span class="s">日期 '+esc(st.trade_date||"—")+'</span></div>'+styleBadge+'</div>';
+    h += '<div class="tbl-wrap" style="margin:6px 0 12px;border-radius:10px"><table><thead><tr><th>指数</th><th>风格</th><th>最新点位</th><th>当日</th><th>近5日</th><th>近20日</th><th>近60日</th></tr></thead><tbody>'+
+         st.summary.map(x=>'<tr><td style="font-weight:600">'+esc(x.name)+'</td><td style="color:var(--sec)">'+esc(x.group)+'</td><td>'+Number(x.close).toFixed(2)+'</td>'+
+           '<td class="'+cls(x.pct_1d)+'" style="font-weight:700">'+fPct(x.pct_1d)+'</td>'+
+           '<td class="'+cls(x.pct_5d)+'">'+fPct(x.pct_5d)+'</td>'+
+           '<td class="'+cls(x.pct_20d)+'">'+fPct(x.pct_20d)+'</td>'+
+           '<td class="'+cls(x.pct_60d)+'">'+fPct(x.pct_60d)+'</td></tr>').join("")+
+         '</tbody></table></div><div id="flStyleChart" class="qt-chart-sm"></div></div>';
+  }
+
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">涨停 / 跌停 / 炸板家数与封板成功率（非ST）</span></div></div><div id="flSentChart" class="qt-chart"></div></div>';
+  h += '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">行业成交额占比 TOP 15（拥挤度）</span> <span class="s">日期 '+esc(d.industry_date||"—")+(topInd?' · 成交第一：'+esc(topInd.name)+' '+topInd.amt_share_pct+'%':'')+'</span></div></div><div id="flIndChart" class="qt-chart"></div></div>';
 
   // 资金净流入/流出行业并排表
   h += '<div class="qt-dual">';
@@ -3500,6 +3535,47 @@ function renderFlowSentiment(pane){
   });
   h += '</div>';
   pane.innerHTML = h;
+
+  // 绘主力资金净流入图
+  const elMf = document.getElementById("flMainFlowChart");
+  if(elMf && mf && (mf.dates||[]).length){
+    const c = echarts.init(elMf); flowCharts.push(c);
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["主力净流入", "超大单净流入"] },
+      grid: { left: 52, right: 24, top: 30, bottom: 28 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: mf.dates, axisLabel: { color: "#888" } },
+      yAxis: { type: "value", axisLabel: { color: "#888" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      series: [
+        { name: "主力净流入", type: "bar", data: (mf.main_net||[]).map(v=>({ value: v, itemStyle: { color: v>=0 ? "#d43f3a" : "#3a9d3a" } })) },
+        { name: "超大单净流入", type: "line", data: mf.super_net||[], showSymbol: false, lineStyle: { color: "#1f3050", width: 1.6 }, itemStyle: { color: "#1f3050" } }
+      ]
+    });
+  }
+
+  // 绘大小盘对比图
+  const elSt = document.getElementById("flStyleChart");
+  if(elSt && st && (st.dates||[]).length){
+    const c = echarts.init(elSt); flowCharts.push(c);
+    c.setOption({
+      animation: false,
+      legend: { top: 0, textStyle: { fontSize: 12 }, data: ["沪深300(大盘)", "中证1000(小盘)", "国证2000(微盘)", "小盘/大盘比值(右)"] },
+      grid: { left: 48, right: 48, top: 32, bottom: 28 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: st.dates, axisLabel: { color: "#888" } },
+      yAxis: [
+        { type: "value", scale: true, axisLabel: { color: "#888" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+        { type: "value", scale: true, axisLabel: { color: "#d97706" }, splitLine: { show: false } }
+      ],
+      series: [
+        { name: "沪深300(大盘)", type: "line", data: st.norm_300||[], showSymbol: false, connectNulls: true, lineStyle: { color: "#1f3050", width: 2 }, itemStyle: { color: "#1f3050" } },
+        { name: "中证1000(小盘)", type: "line", data: st.norm_1000||[], showSymbol: false, connectNulls: true, lineStyle: { color: "#d43f3a", width: 1.8 }, itemStyle: { color: "#d43f3a" } },
+        { name: "国证2000(微盘)", type: "line", data: st.norm_2000||[], showSymbol: false, connectNulls: true, lineStyle: { color: "#2d8a8a", width: 1.4 }, itemStyle: { color: "#2d8a8a" } },
+        { name: "小盘/大盘比值(右)", type: "line", yAxisIndex: 1, data: st.ratio_1000_300||[], showSymbol: false, connectNulls: true, lineStyle: { color: "#d97706", width: 1.5, type: "dashed" }, itemStyle: { color: "#d97706" } }
+      ]
+    });
+  }
 
   const el1 = document.getElementById("flSentChart");
   if(el1 && (ser.dates||[]).length){
