@@ -1,10 +1,19 @@
 name: flow-daily
-# 资金·情绪模块（公开版）：每交易日北京时间 18:30 与 21:15 各跑一次，采集情绪温度/南向资金/龙虎榜/期货贴水/期权PCR/大宗交易 → data/flow.db & flow_api/
+# 资金·情绪模块（公开版）：
+#   - 12:05 午盘：更新情绪温度（含主力净流入/大小盘对比）、南向实时净流入、期指实时贴水
+#   - 18:30 / 21:15 盘后：全量更新全部 4 个子板块（含龙虎榜、期权PCR、大宗交易）
 on:
   schedule:
-    - cron: '30 10 * * 1-5'    # UTC 10:30 = 北京 18:30（龙虎榜/南向/期权均已公布）
-    - cron: '15 13 * * 1-5'    # UTC 13:15 = 北京 21:15（补齐晚间大宗交易与修正数据）
-  workflow_dispatch: {}
+    - cron: '5 4 * * 1-5'      # UTC 04:05 = 北京 12:05（午盘：情绪/南向/衍生品）
+    - cron: '30 10 * * 1-5'    # UTC 10:30 = 北京 18:30（盘后主跑：含龙虎榜/南向/期权）
+    - cron: '15 13 * * 1-5'    # UTC 13:15 = 北京 21:15（盘后补跑：补齐大宗交易与修正）
+  workflow_dispatch:
+    inputs:
+      midday_only:
+        description: '仅跑午盘模块（情绪/南向/衍生品，跳过龙虎榜）'
+        required: false
+        default: 'false'
+        type: boolean
 permissions:
   contents: write
 concurrency:
@@ -25,7 +34,13 @@ jobs:
           python3 flow_ingest.py --selftest
           python3 flow_export.py --selftest
       - name: 采集资金与情绪数据
-        run: python3 flow_ingest.py
+        run: |
+          ARGS=""
+          if [ "${{ github.event.schedule }}" = "5 4 * * 1-5" ] || [ "${{ inputs.midday_only }}" = "true" ]; then
+            ARGS="--midday"
+            echo "午盘模式：运行情绪温度 + 南向资金 + 衍生品大宗（跳过盘后龙虎榜）"
+          fi
+          python3 flow_ingest.py $ARGS
       - name: 导出静态 JSON
         run: python3 flow_export.py
       - name: 提交数据（无变化则跳过）
@@ -36,7 +51,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "无变化"; exit 0
           fi
-          git commit -m "flow update $(TZ=Asia/Shanghai date +%F)"
+          git commit -m "flow update $(TZ=Asia/Shanghai date '+%F %H:%M')"
           for i in 1 2 3; do
             git pull --rebase origin main && git push origin main && break
             echo "第 $i 次推送失败，重试…"; sleep 5
