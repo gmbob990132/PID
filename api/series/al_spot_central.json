@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-10T00:48:19+00:00",
+  "generated_at": "2026-12-10T15:37:41+00:00",
   "metric": {
     "id": "al_spot_central",
     "name": "现货·中原",
@@ -10,15 +10,9 @@
   "range": "recent",
   "points": [
     {
-      "date": "2026-10-30",
-      "value": 23590.0,
-      "change": null,
-      "src_change": 40.0
-    },
-    {
       "date": "2026-11-02",
       "value": 23350.0,
-      "change": -240.0,
+      "change": null,
       "src_change": -240.0
     },
     {
@@ -182,6 +176,12 @@
       "value": 21360.0,
       "change": -110.0,
       "src_change": -110.0
+    },
+    {
+      "date": "2026-12-10",
+      "value": 20840.0,
+      "change": -520.0,
+      "src_change": -520.0
     }
   ]
 }
