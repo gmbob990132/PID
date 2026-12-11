@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-10T15:37:41+00:00",
+  "generated_at": "2026-12-11T00:12:20+00:00",
   "metric": {
     "id": "al_lme_price",
     "name": "LME铝价",
@@ -15701,8 +15701,8 @@
     },
     {
       "date": "2026-12-10",
-      "value": 2756.0,
-      "change": -55.0,
+      "value": 2760.0,
+      "change": -51.0,
       "src_change": null
     }
   ]
