@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T16:46:10+00:00",
+  "generated_at": "2026-12-12T15:53:05+00:00",
   "module": "aluminum",
   "today": "2026-12-12",
   "metrics": [
@@ -23,7 +23,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -47,7 +47,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -71,7 +71,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -95,7 +95,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
         "rows_written": 11
       }
@@ -119,9 +119,9 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
-        "rows_written": 268
+        "rows_written": 267
       }
     },
     {
@@ -143,9 +143,9 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
-        "rows_written": 268
+        "rows_written": 267
       }
     },
     {
@@ -159,15 +159,15 @@
       "hide_chart": true,
       "latest": {
         "date": "2026-12-11",
-        "value": 2745.0,
-        "mom": -15.0,
-        "yoy": -150.5,
+        "value": 2752.0,
+        "mom": -8.0,
+        "yoy": -143.5,
         "src_change": null,
         "region": null
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
         "rows_written": 2538
       }
@@ -182,18 +182,18 @@
       "hide_overview": false,
       "hide_chart": false,
       "latest": {
-        "date": "2026-12-10",
-        "value": 21.0,
-        "mom": 0.030000000000001137,
-        "yoy": -31.08,
+        "date": "2026-12-11",
+        "value": 20.94,
+        "mom": -0.05999999999999872,
+        "yoy": -30.94,
         "src_change": null,
         "region": null
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
-        "rows_written": 240
+        "rows_written": 241
       }
     },
     {
@@ -215,7 +215,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -239,7 +239,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -263,7 +263,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -287,7 +287,7 @@
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-11T16:45:56+00:00",
+        "run_at": "2026-12-12T15:47:23+00:00",
         "status": "ok",
         "rows_written": 29
       }
