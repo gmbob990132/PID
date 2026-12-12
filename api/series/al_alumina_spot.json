@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-11T16:46:10+00:00",
+  "metric": {
+    "id": "al_alumina_spot",
+    "name": "氧化铝现货",
+    "category": "cost",
+    "unit": "元/吨"
+  },
+  "range": "recent",
+  "points": [
+    {
+      "date": "2026-10-30",
+      "value": 2670.0,
+      "change": -5.0,
+      "src_change": -5.0
+    },
+    {
+      "date": "2026-11-02",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-03",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-04",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-05",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-06",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-09",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-10",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-11",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-12",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-13",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-16",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-17",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-18",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-19",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-20",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-23",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-24",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-25",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-26",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-27",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-11-30",
+      "value": 2670.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-12-01",
+      "value": 2665.0,
+      "change": -5.0,
+      "src_change": -5.0
+    },
+    {
+      "date": "2026-12-02",
+      "value": 2665.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-12-03",
+      "value": 2665.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-12-04",
+      "value": 2665.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-12-07",
+      "value": 2665.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-12-08",
+      "value": 2665.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-12-09",
+      "value": 2665.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-12-10",
+      "value": 2665.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-12-11",
+      "value": 2665.0,
+      "change": 0.0,
+      "src_change": 0.0
+    }
+  ]
+}

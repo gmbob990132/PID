@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-11T16:46:10+00:00",
+  "metric": {
+    "id": "al_spot_premium",
+    "name": "现货升贴水",
+    "category": "price",
+    "unit": "元/吨"
+  },
+  "range": "recent",
+  "points": [
+    {
+      "date": "2026-10-30",
+      "value": 385.0,
+      "change": -45.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-02",
+      "value": 365.0,
+      "change": -20.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-03",
+      "value": 415.0,
+      "change": 50.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-04",
+      "value": 350.0,
+      "change": -65.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-05",
+      "value": 200.0,
+      "change": -150.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-06",
+      "value": 310.0,
+      "change": 110.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-09",
+      "value": 365.0,
+      "change": 55.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-10",
+      "value": 870.0,
+      "change": 505.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-11",
+      "value": 210.0,
+      "change": -660.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-12",
+      "value": 920.0,
+      "change": 710.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-13",
+      "value": 985.0,
+      "change": 65.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-16",
+      "value": 835.0,
+      "change": -150.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-17",
+      "value": 790.0,
+      "change": -45.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-18",
+      "value": 990.0,
+      "change": 200.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-19",
+      "value": 950.0,
+      "change": -40.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-20",
+      "value": 805.0,
+      "change": -145.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-23",
+      "value": 1000.0,
+      "change": 195.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-24",
+      "value": 1240.0,
+      "change": 240.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-25",
+      "value": 1720.0,
+      "change": 480.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-26",
+      "value": 1620.0,
+      "change": -100.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-27",
+      "value": 1450.0,
+      "change": -170.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-11-30",
+      "value": 1715.0,
+      "change": 265.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-01",
+      "value": 1720.0,
+      "change": 5.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-02",
+      "value": 1425.0,
+      "change": -295.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-03",
+      "value": 1455.0,
+      "change": 30.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-04",
+      "value": 1875.0,
+      "change": 420.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-07",
+      "value": 1885.0,
+      "change": 10.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-08",
+      "value": 1595.0,
+      "change": -290.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-09",
+      "value": 1345.0,
+      "change": -250.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-10",
+      "value": 1190.0,
+      "change": -155.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-11",
+      "value": 955.0,
+      "change": -235.0,
+      "src_change": null
+    }
+  ]
+}
