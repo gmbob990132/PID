@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-13T14:42:02+00:00",
+  "generated_at": "2026-12-14T15:58:51+00:00",
   "metric": {
     "id": "al_futures_main",
     "name": "沪铝主力",
@@ -2053,6 +2053,12 @@
       "date": "2026-12-11",
       "value": 19225.0,
       "change": -485.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-14",
+      "value": 18860.0,
+      "change": -365.0,
       "src_change": null
     }
   ]
