@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T07:30:39+00:00",
+  "generated_at": "2026-12-18T06:59:57+00:00",
   "metric": {
     "id": "al_lme_inv",
     "name": "LME库存",
@@ -16963,6 +16963,12 @@
       "date": "2026-12-16",
       "value": 21.84,
       "change": 0.3099999999999987,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-17",
+      "value": 21.8,
+      "change": -0.03999999999999915,
       "src_change": null
     }
   ]

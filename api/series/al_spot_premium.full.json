@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T07:30:39+00:00",
+  "generated_at": "2026-12-18T06:59:57+00:00",
   "metric": {
     "id": "al_spot_premium",
     "name": "现货升贴水",
@@ -511,6 +511,12 @@
       "date": "2026-12-16",
       "value": 925.0,
       "change": -20.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-17",
+      "value": 655.0,
+      "change": -270.0,
       "src_change": null
     }
   ]
