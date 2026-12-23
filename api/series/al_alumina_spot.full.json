@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T01:14:55+00:00",
+  "generated_at": "2026-12-23T07:31:42+00:00",
   "metric": {
     "id": "al_alumina_spot",
     "name": "氧化铝现货",
@@ -488,6 +488,12 @@
       "value": 2660.0,
       "change": 0.0,
       "src_change": 0.0
+    },
+    {
+      "date": "2026-12-23",
+      "value": 2670.0,
+      "change": 10.0,
+      "src_change": 10.0
     }
   ]
 }

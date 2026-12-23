@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T01:14:55+00:00",
+  "generated_at": "2026-12-23T07:31:42+00:00",
   "metric": {
     "id": "al_spot_south",
     "name": "现货·华南",
@@ -10,15 +10,9 @@
   "range": "full",
   "points": [
     {
-      "date": "2026-11-11",
-      "value": 22910.0,
-      "change": null,
-      "src_change": -700.0
-    },
-    {
       "date": "2026-11-12",
       "value": 23530.0,
-      "change": 620.0,
+      "change": null,
       "src_change": 620.0
     },
     {
@@ -188,6 +182,12 @@
       "value": 19480.0,
       "change": 0.0,
       "src_change": 0.0
+    },
+    {
+      "date": "2026-12-23",
+      "value": 19360.0,
+      "change": -120.0,
+      "src_change": -120.0
     }
   ]
 }
