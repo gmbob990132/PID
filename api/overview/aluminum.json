@@ -1,0 +1,296 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-26T07:37:27+00:00",
+  "module": "aluminum",
+  "today": "2026-12-26",
+  "metrics": [
+    {
+      "id": "al_spot_east",
+      "name": "现货·华东",
+      "category": "price",
+      "unit": "元/吨",
+      "source_type": "api",
+      "update_freq": "daily",
+      "hide_overview": false,
+      "hide_chart": false,
+      "latest": {
+        "date": "2026-12-25",
+        "value": 18640.0,
+        "mom": -440.0,
+        "yoy": null,
+        "src_change": -440.0,
+        "region": null
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 1
+      }
+    },
+    {
+      "id": "al_spot_south",
+      "name": "现货·华南",
+      "category": "price",
+      "unit": "元/吨",
+      "source_type": "api",
+      "update_freq": "daily",
+      "hide_overview": false,
+      "hide_chart": false,
+      "latest": {
+        "date": "2026-12-25",
+        "value": 18620.0,
+        "mom": -420.0,
+        "yoy": null,
+        "src_change": -420.0,
+        "region": null
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 1
+      }
+    },
+    {
+      "id": "al_spot_central",
+      "name": "现货·中原",
+      "category": "price",
+      "unit": "元/吨",
+      "source_type": "api",
+      "update_freq": "daily",
+      "hide_overview": false,
+      "hide_chart": false,
+      "latest": {
+        "date": "2026-12-25",
+        "value": 18550.0,
+        "mom": -440.0,
+        "yoy": null,
+        "src_change": -440.0,
+        "region": null
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 1
+      }
+    },
+    {
+      "id": "al_social_inv",
+      "name": "社会库存",
+      "category": "inventory",
+      "unit": "万吨",
+      "source_type": "api",
+      "update_freq": "biweekly",
+      "hide_overview": false,
+      "hide_chart": false,
+      "latest": {
+        "date": "2026-12-24",
+        "value": 40.0,
+        "mom": 0.6000000000000014,
+        "yoy": null,
+        "src_change": 0.6,
+        "region": null
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 12
+      }
+    },
+    {
+      "id": "al_futures_main",
+      "name": "沪铝主力",
+      "category": "price",
+      "unit": "元/吨",
+      "source_type": "free",
+      "update_freq": "daily",
+      "hide_overview": false,
+      "hide_chart": false,
+      "latest": {
+        "date": "2026-12-25",
+        "value": 18200.0,
+        "mom": -345.0,
+        "yoy": -4075.0,
+        "src_change": null,
+        "region": null
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 267
+      }
+    },
+    {
+      "id": "al_alumina_futures",
+      "name": "氧化铝主力",
+      "category": "cost",
+      "unit": "元/吨",
+      "source_type": "free",
+      "update_freq": "daily",
+      "hide_overview": false,
+      "hide_chart": false,
+      "latest": {
+        "date": "2026-12-25",
+        "value": 2619.0,
+        "mom": -4.0,
+        "yoy": -27.0,
+        "src_change": null,
+        "region": null
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 267
+      }
+    },
+    {
+      "id": "al_lme_price",
+      "name": "LME铝价",
+      "category": "price",
+      "unit": "美元/吨",
+      "source_type": "free",
+      "update_freq": "daily",
+      "hide_overview": false,
+      "hide_chart": true,
+      "latest": {
+        "date": "2026-12-24",
+        "value": 2583.0,
+        "mom": -50.0,
+        "yoy": -370.0,
+        "src_change": null,
+        "region": null
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 2537
+      }
+    },
+    {
+      "id": "al_lme_inv",
+      "name": "LME库存",
+      "category": "inventory",
+      "unit": "万吨",
+      "source_type": "free",
+      "update_freq": "daily",
+      "hide_overview": false,
+      "hide_chart": false,
+      "latest": {
+        "date": "2026-12-23",
+        "value": 22.39,
+        "mom": 0.5600000000000023,
+        "yoy": -29.57,
+        "src_change": null,
+        "region": null
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 249
+      }
+    },
+    {
+      "id": "al_alumina_spot",
+      "name": "氧化铝现货",
+      "category": "cost",
+      "unit": "元/吨",
+      "source_type": "api",
+      "update_freq": "daily",
+      "hide_overview": false,
+      "hide_chart": false,
+      "latest": {
+        "date": "2026-12-25",
+        "value": 2670.0,
+        "mom": 0.0,
+        "yoy": null,
+        "src_change": 0.0,
+        "region": "山西"
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 1
+      }
+    },
+    {
+      "id": "al_ingot_a00",
+      "name": "A00铝锭",
+      "category": "price",
+      "unit": "元/吨",
+      "source_type": "api",
+      "update_freq": "daily",
+      "hide_overview": false,
+      "hide_chart": false,
+      "latest": {
+        "date": "2026-12-25",
+        "value": 18690.0,
+        "mom": -390.0,
+        "yoy": null,
+        "src_change": -390.0,
+        "region": "无锡"
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 1
+      }
+    },
+    {
+      "id": "al_anode",
+      "name": "预焙阳极",
+      "category": "cost",
+      "unit": "元/吨",
+      "source_type": "api",
+      "update_freq": "weekly",
+      "hide_overview": false,
+      "hide_chart": true,
+      "latest": {
+        "date": "2026-12-25",
+        "value": 6308.0,
+        "mom": 0.0,
+        "yoy": null,
+        "src_change": 0.0,
+        "region": "山东"
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 1
+      }
+    },
+    {
+      "id": "al_spot_premium",
+      "name": "现货升贴水",
+      "category": "price",
+      "unit": "元/吨",
+      "source_type": "derived",
+      "update_freq": "daily",
+      "hide_overview": true,
+      "hide_chart": true,
+      "latest": {
+        "date": "2026-12-25",
+        "value": 440.0,
+        "mom": -95.0,
+        "yoy": null,
+        "src_change": null,
+        "region": null
+      },
+      "updated_today": false,
+      "last_ingest": {
+        "run_at": "2026-12-26T07:31:43+00:00",
+        "status": "ok",
+        "rows_written": 31
+      }
+    }
+  ]
+}
