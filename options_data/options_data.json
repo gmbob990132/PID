@@ -8,7 +8,7 @@
     "max_exposure_warn": 65000,
     "max_exposure_limit": 80000,
     "earnings_buffer_days": 35,
-    "updated_at": "2026-12-26"
+    "updated_at": "2026-12-26 15:37"
   },
   "seats": [
     {
@@ -102,7 +102,7 @@
       "name": "谷歌",
       "seat_id": "seat_2",
       "role": "主力",
-      "price": 292.9,
+      "price": 292.91,
       "low_52w": 259.0,
       "high_52w": 408.61,
       "pe": "15x",
@@ -150,7 +150,7 @@
       "name": "百事公司",
       "seat_id": "seat_3",
       "role": "主力",
-      "price": 141.5,
+      "price": 141.93,
       "low_52w": 123.47,
       "high_52w": 171.48,
       "pe": "17.8x",
@@ -198,7 +198,7 @@
       "name": "花旗集团",
       "seat_id": "seat_4",
       "role": "主力",
-      "price": 112.0,
+      "price": 112.22,
       "low_52w": 78.0,
       "high_52w": 118.0,
       "pe": "10.5x",
@@ -222,7 +222,7 @@
       "name": "富国银行",
       "seat_id": "seat_4",
       "role": "替补",
-      "price": 79.6,
+      "price": 79.84,
       "low_52w": 62.0,
       "high_52w": 84.0,
       "pe": "13x",
@@ -246,7 +246,7 @@
       "name": "美国银行",
       "seat_id": "seat_4",
       "role": "替补",
-      "price": 46.85,
+      "price": 47.45,
       "low_52w": 36.0,
       "high_52w": 50.0,
       "pe": "13x",
