@@ -17,8 +17,12 @@ if grep -q 'textContent="T助手"' dist/index.html; then echo "错误：T助手�
 # 删掉"量化"按钮（仅内部版）
 sed -i '/const qt=document.createElement/,/bar.appendChild(qt);/d' dist/index.html
 if grep -q 'textContent="量化"' dist/index.html; then echo "错误：量化按钮没有删干净" >&2; exit 1; fi
+# 删掉"期权作战台"按钮（仅内部版，含个人账户隐私）
+sed -i '/const op=document.createElement/,/bar.appendChild(op);/d' dist/index.html
+if grep -q 'textContent="期权作战台"' dist/index.html; then echo "错误：期权作战台按钮没有删干净" >&2; exit 1; fi
 if ls dist | grep -q '^t_api'; then echo "错误：dist 里混进了 t_api 目录" >&2; exit 1; fi
 if ls dist | grep -q '^quant'; then echo "错误：dist 里混进了 quant 目录" >&2; exit 1; fi
+if ls dist | grep -q '^options'; then echo "错误：dist 里混进了 options 目录" >&2; exit 1; fi
 if ls dist | grep -q '^tech'; then echo "错误：dist 里混进了 tech 目录" >&2; exit 1; fi
 touch dist/.nojekyll
 echo "公开版已生成：dist/（$(du -sh dist | cut -f1)）"

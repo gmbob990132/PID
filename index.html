@@ -190,6 +190,47 @@
   .qt-rules{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 16px;margin-top:14px;font-size:13px;color:var(--sec);line-height:1.7}
   .qt-rules summary{cursor:pointer;font-weight:600;color:var(--text)}
   .qt-rules ul{margin:8px 0 2px;padding-left:18px}
+  /* ===== 期权作战台（内部版 + 鸿蒙移动端适配）===== */
+  .op-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 10px}
+  .op-bar .t{font-size:18px;font-weight:700}
+  .op-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .op-btn{border:1px solid var(--border2);background:var(--card);color:var(--text);padding:6px 12px;font-size:13px;border-radius:999px;cursor:pointer;white-space:nowrap}
+  .op-btn.pri{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+  .op-btn.sm{padding:4px 10px;font-size:12px}
+  .op-btn:disabled{opacity:.55;cursor:not-allowed}
+  .op-prog{height:7px;background:#eae7df;border-radius:999px;overflow:hidden;margin:7px 0 5px}
+  .op-prog>div{height:100%;border-radius:999px;transition:width .25s}
+  .op-seat-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin:16px 2px 8px;padding-left:8px;border-left:4px solid var(--navy)}
+  .op-seat-hd .nm{font-size:15px;font-weight:700}
+  .op-seat-hd .desc{font-size:12px;color:var(--sec)}
+  .op-pool-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  @media (max-width:780px){.op-pool-grid{grid-template-columns:1fr}}
+  .op-pcard{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:13px 15px}
+  .op-pcard.red{border-color:#e8a9a6;background:#fffafa}
+  .op-pcard-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .op-advice{font-size:12.5px;color:var(--sec);background:#f7f6f2;border-radius:8px;padding:7px 10px;margin:8px 0;line-height:1.55}
+  .op-pcard.red .op-advice{background:#fdf0f0;color:#9b2c2c}
+  .op-kv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0;text-align:center;background:#faf9f6;border-radius:10px;padding:7px 4px}
+  .op-kv .k{font-size:11px;color:var(--muted)} .op-kv .v{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+  .op-calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+  .op-field label{display:block;font-size:12px;color:var(--sec);margin-bottom:3px}
+  .op-field input,.op-field select,.op-field textarea{width:100%;border:1px solid var(--border2);border-radius:8px;padding:7px 9px;font-size:13.5px;font-family:inherit;background:#fff;color:var(--text)}
+  .op-res{background:#f3f6fb;border:1px solid #d4e0f2;border-radius:12px;padding:10px 12px;margin-top:10px}
+  .op-res-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .op-res .rk{font-size:11.5px;color:var(--sec)} .op-res .rv{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+  .op-chk{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card);margin-bottom:8px;cursor:pointer}
+  .op-chk.done{background:#f2faf4;border-color:#b7dfc2;text-decoration:line-through;color:var(--sec)}
+  .op-chk input{width:18px;height:18px;margin-top:2px;flex:none}
+  .op-modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:999;padding:14px}
+  .op-modal{background:var(--card);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow-y:auto;padding:18px 20px;box-shadow:0 12px 36px rgba(0,0,0,.2)}
+  .op-modal h3{margin:0 0 12px;font-size:16px}
+  .op-mnav{display:none}
+  @media (max-width:720px){
+    body.op-mobile-pad{padding-bottom:68px}
+    .op-mnav{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--border);z-index:900;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+    .op-mnav button{flex:1;border:none;background:none;color:var(--sec);font-size:12px;padding:6px 2px;cursor:pointer;font-weight:500}
+    .op-mnav button.on{color:var(--navy);font-weight:700}
+  }
   /* ===== 技术指标分析 ===== */
   .wrap.wide{max-width:1180px}
   .tech-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0 4px}
@@ -352,7 +393,7 @@ async function boot(){
     document.getElementById("subhead").textContent = "";
   }catch(e){ MODULES = []; document.getElementById("subhead").textContent = ""; }
   renderIndBar();
-  selectErp();   // 默认打开股权溢价指数（放首位）
+  if(location.hash==="#options") selectOptions(); else selectErp();   // 支持 #options 直达期权作战台（手机桌面快捷方式）
 }
 
 function renderIndBar(){
@@ -405,7 +446,13 @@ function renderIndBar(){
   qt.className="ind-btn"+(curTop==="quant"?" on":"");
   qt.textContent="量化"; qt.onclick=()=>selectQuant();
   bar.appendChild(qt);
-  document.querySelector(".wrap").classList.toggle("wide", curTop==="tech"||curTop==="etf"||curTop==="macro"||curTop==="tz"||curTop==="quant"||curTop==="flow");
+  const op=document.createElement("button");    // 期权作战台（仅内部版）
+  op.className="ind-btn"+(curTop==="options"?" on":"");
+  op.textContent="期权作战台"; op.onclick=()=>selectOptions();
+  bar.appendChild(op);
+  document.querySelector(".wrap").classList.toggle("wide", curTop==="tech"||curTop==="etf"||curTop==="macro"||curTop==="tz"||curTop==="quant"||curTop==="flow"||curTop==="options");
+  document.body.classList.toggle("op-mobile-pad", curTop==="options");
+  const mnav=document.getElementById("opMobileNav"); if(mnav && curTop!=="options") mnav.remove();
 }
 
 async function selectModule(id){
@@ -2308,6 +2355,7 @@ window.addEventListener("resize", ()=>{
   if(agriChart) agriChart.resize();
   quantCharts.forEach(c=> c && c.resize && c.resize());
   flowCharts.forEach(c=> c && c.resize && c.resize());
+  opCharts.forEach(c=> c && c.resize && c.resize());
 });
 boot();
 // ================== T助手（重点股的关键价位、指标状态与历史统计；数据：t_api/，由 t-daily 每个交易日 21:00 更新）==================
@@ -3863,6 +3911,638 @@ function renderFlowDerivatives(pane){
       }))
     });
   }
+}
+
+// ================== 期权作战台（仅内部版；数据：options_data/options_data.json，支持 GitHub API 跨端同步 Mac + 鸿蒙手机）==================
+const OP_DATA_PATH = "options_data/options_data.json";
+const OP_LS_KEY = "pid_options_data_v1";
+const OP_TABS = [
+  { id: "pool",   name: "🎯 期权池" },
+  { id: "calc",   name: "🧭 建议·计算" },
+  { id: "trades", name: "📒 交易台账" },
+  { id: "manual", name: "📖 手册·打卡" },
+];
+let opSub = "pool", opData = null, opErr = "", opMsg = null, opRefreshing = false, opCharts = [];
+let opCalcMode = "put", opTradeFilter = "all", opSaveQueue = Promise.resolve();
+
+function opDispose(){
+  opCharts.forEach(c=>{ try{ c && c.dispose && c.dispose(); }catch(e){} });
+  opCharts = [];
+}
+
+function opDaysBetween(d1, d2){
+  if(!d1 || !d2) return null;
+  const a = new Date(d1+"T00:00:00"), b = new Date(d2+"T00:00:00");
+  if(isNaN(a) || isNaN(b)) return null;
+  return Math.round((b - a) / 86400000);
+}
+function opToday(){ return new Date(Date.now() + 8*3600000).toISOString().slice(0,10); }
+function opFmtUsd(v, sign=false){
+  if(v==null || isNaN(v)) return "—";
+  const n = Number(v);
+  return (sign && n>0 ? "+" : (n<0 ? "-" : "")) + "$" + Math.abs(n).toLocaleString("en-US", {maximumFractionDigits:2});
+}
+
+async function selectOptions(subId){
+  if(subId) opSub = subId;
+  curTop = "options"; chart = null; erpCharts = []; metalsChart = null; agriChart = null;
+  quantDispose(); flowDispose(); opDispose();
+  renderIndBar(); renderOpSubBar();
+  const pane = document.getElementById("pane");
+  if(!opData){
+    pane.innerHTML = '<div class="empty">加载期权作战台…</div>';
+    opErr = "";
+    try{
+      if(ghToken()){
+        const r = await ghFetch("/repos/"+GH_OWNER+"/"+GH_REPO+"/contents/"+OP_DATA_PATH);
+        if(r.ok){
+          const j = await r.json();
+          opData = JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g,"")))));
+        }
+      }
+      if(!opData){
+        const r2 = await fetch(OP_DATA_PATH + "?t=" + Date.now());
+        if(!r2.ok) throw new Error("HTTP " + r2.status);
+        opData = await r2.json();
+      }
+      localStorage.setItem(OP_LS_KEY, JSON.stringify(opData));
+    }catch(e){
+      const cached = localStorage.getItem(OP_LS_KEY);
+      if(cached){ opData = JSON.parse(cached); opMsg = {t:"warn", m:"已加载本地缓存数据（云端读取失败："+e.message+"）"}; }
+      else opErr = "未找到 options_data/options_data.json，请先上传初始数据文件：" + e.message;
+    }
+  }
+  if(curTop==="options") renderOpPane();
+}
+
+function renderOpSubBar(){
+  const sb = document.getElementById("subBar");
+  sb.innerHTML = "";
+  OP_TABS.forEach(t=>{
+    const b = document.createElement("button");
+    b.className = "sub-btn" + (opSub===t.id ? " on" : "");
+    b.textContent = t.name;
+    b.onclick = ()=>{ opSub = t.id; renderOpSubBar(); renderOpPane(); };
+    sb.appendChild(b);
+  });
+  // 手机端底部原生风格导航条
+  let mnav = document.getElementById("opMobileNav");
+  if(!mnav){
+    mnav = document.createElement("div");
+    mnav.id = "opMobileNav"; mnav.className = "op-mnav";
+    document.body.appendChild(mnav);
+  }
+  mnav.innerHTML = OP_TABS.map(t=>'<button class="'+(opSub===t.id?"on":"")+'" data-opm="'+t.id+'">'+t.name+'</button>').join("");
+  mnav.querySelectorAll("button").forEach(b=> b.onclick=()=>{ opSub=b.dataset.opm; renderOpSubBar(); renderOpPane(); window.scrollTo(0,0); });
+}
+
+function opSave(reason="期权作战台更新"){
+  opData.settings = opData.settings || {};
+  opData.settings.updated_at = opToday() + " " + new Date(Date.now()+8*3600000).toISOString().slice(11,16);
+  localStorage.setItem(OP_LS_KEY, JSON.stringify(opData));
+  if(!ghToken()){
+    opMsg = {t:"warn", m:"已保存到本机浏览器；如需 Mac + 鸿蒙手机实时跨端同步，请先在「技术指标分析 → 股票池」设置一次 GitHub 令牌。"};
+    renderOpPane(); return;
+  }
+  opMsg = {t:"ok", m:"正在同步到 GitHub…"}; renderOpPane();
+  const payload = JSON.stringify(opData, null, 2);
+  opSaveQueue = opSaveQueue.then(async ()=>{
+    for(let attempt=0; attempt<3; attempt++){
+      const g = await ghFetch("/repos/"+GH_OWNER+"/"+GH_REPO+"/contents/"+OP_DATA_PATH);
+      let sha = null; if(g.ok) sha = (await g.json()).sha; else if(g.status!==404) throw new Error(ghErr(g.status));
+      const put = await ghFetch("/repos/"+GH_OWNER+"/"+GH_REPO+"/contents/"+OP_DATA_PATH, {
+        method: "PUT",
+        body: JSON.stringify(Object.assign({ message: reason+" (via web)", content: b64enc(payload) }, sha?{sha}:{}))
+      });
+      if(put.status===409 || put.status===422) continue;
+      if(!put.ok) throw new Error(ghErr(put.status));
+      return;
+    }
+    throw new Error("并发冲突，请重试");
+  }).then(()=>{
+    opMsg = {t:"ok", m:"已同步到 GitHub（Mac 与鸿蒙手机刷新即见最新数据）。"};
+    if(curTop==="options") renderOpPane();
+  }).catch(e=>{
+    opMsg = {t:"err", m:"云端同步失败（本地已暂存）："+e.message};
+    if(curTop==="options") renderOpPane();
+  });
+}
+
+function opRefreshPrices(){
+  if(opRefreshing || !opData) return;
+  const pool = opData.pool || [];
+  const tks = pool.map(x=>String(x.ticker||"").trim().toUpperCase()).filter(Boolean);
+  if(!tks.length) return;
+  opRefreshing = true; opMsg = {t:"ok", m:"正在刷新美股最新股价…"}; renderOpPane();
+  const sc = document.createElement("script");
+  sc.charset = "gbk";
+  sc.src = "https://qt.gtimg.cn/q=" + tks.map(t=>"us"+t).join(",") + "&_t=" + Date.now();
+  let done = false;
+  const finish = ok => {
+    if(done) return; done = true; opRefreshing = false;
+    if(sc.parentNode) sc.parentNode.removeChild(sc);
+    if(!ok){
+      opMsg = {t:"err", m:"行情接口暂不可达，已保留原有股价（也可点卡片「编辑」手动更新）。"};
+      if(curTop==="options") renderOpPane(); return;
+    }
+    let cnt = 0;
+    pool.forEach(it=>{
+      const tk = String(it.ticker||"").trim().toUpperCase();
+      const raw = window["v_us"+tk];
+      if(raw){
+        const p = String(raw).split("~");
+        const px = parseFloat(p[3]);
+        if(px > 0 && isFinite(px)){ it.price = Number(px.toFixed(2)); cnt++; }
+      }
+    });
+    if(cnt > 0){
+      opMsg = {t:"ok", m:"已刷新 "+cnt+"/"+pool.length+" 只标的最新美股股价！"};
+      opSave("刷新期权池美股股价 ("+cnt+"只)");
+    }else{
+      opMsg = {t:"err", m:"未能解析到有效股价，已保留原有价格。"};
+      if(curTop==="options") renderOpPane();
+    }
+  };
+  sc.onload = ()=> finish(true);
+  sc.onerror = ()=> finish(false);
+  setTimeout(()=> finish(false), 9000);
+  document.head.appendChild(sc);
+}
+
+function opTradePnl(t){
+  const qty = (Number(t.contracts)||1) * (Number(t.multiplier)||100);
+  const op = Number(t.open_price)||0, cp = Number(t.close_price)||0, fee = Number(t.fees)||0;
+  const isLong = t.strategy === "LEAPS Call" || t.strategy === "Long Stock";
+  const gross = isLong ? (cp - op) * qty : (op - cp) * qty;
+  return Number((gross - fee).toFixed(2));
+}
+
+function opRenderKpi(){
+  const s = opData.settings||{}, trades = opData.trades||[];
+  const cap = Number(s.total_capital)||80000;
+  const cashAmt = Number(s.cash_etf_amount)||cap, cashYld = Number(s.cash_etf_yield)||3.8;
+  const estInt = cashAmt * cashYld / 100;
+  const openTr = trades.filter(t=>t.status==="open");
+  const closedTr = trades.filter(t=>t.status!=="open");
+  const exposure = openTr.reduce((a,t)=>a + (Number(t.collateral)||0), 0);
+  const expWarn = Number(s.max_exposure_warn)||65000, expLim = Number(s.max_exposure_limit)||cap;
+  const expPct = Math.min(100, Math.round(exposure / Math.max(expLim,1) * 100));
+  const expCol = exposure > expLim ? "#d43f3a" : (exposure > expWarn ? "#d97706" : "#2d8a4e");
+
+  const realPnl = closedTr.reduce((a,t)=>a + opTradePnl(t), 0);
+  const wins = closedTr.filter(t=>opTradePnl(t) >= 0).length;
+  const winRate = closedTr.length ? Math.round(wins / closedTr.length * 100) : 0;
+  const goalAmt = cap * (Number(s.target_annual_return)||20) / 100;
+  const goalPct = Math.max(0, Math.min(100, Math.round(realPnl / Math.max(goalAmt,1) * 100)));
+
+  const today = opToday();
+  let minDte = null;
+  openTr.forEach(t=>{ const d = opDaysBetween(today, t.expiry); if(d!=null && (minDte===null || d<minDte)) minDte = d; });
+  const openContracts = openTr.reduce((a,t)=>a + (Number(t.contracts)||1), 0);
+
+  let h = '<div class="op-bar"><span class="t">期权作战台 <span style="font-size:12px;font-weight:400;color:var(--muted)">同步 '+esc(s.updated_at||"—")+'</span></span>'+
+    '<div class="op-actions">'+
+    '<button class="op-btn pri" id="opBtnRef"'+(opRefreshing?' disabled':'')+'>'+(opRefreshing?'刷新中…':'🔄 刷新股价')+'</button>'+
+    '<button class="op-btn" id="opBtnSet">⚙️ 账户设置</button>'+
+    '<button class="op-btn" id="opBtnNewTr">⚡ 记一笔开仓</button>'+
+    '</div></div>';
+  if(opMsg) h += '<div class="tz-msg '+(opMsg.t==="err"?"err":"ok")+'" style="margin-bottom:8px">'+esc(opMsg.m)+'</div>';
+
+  h += '<div class="qt-cards">';
+  h += '<div class="qt-card"><div class="nm">总本金 & 底层吃息 ('+esc(s.cash_etf_ticker||"SGOV")+')</div>'+
+       '<div class="val">'+opFmtUsd(cap)+'</div>'+
+       '<div class="meta">底层 '+opFmtUsd(cashAmt)+' @ '+cashYld.toFixed(2)+'%<br>预估年息 <b>'+opFmtUsd(estInt)+'/年</b></div></div>';
+
+  h += '<div class="qt-card"><div class="nm">接股总敞口 / 机动缓冲</div>'+
+       '<div class="val" style="color:'+expCol+'">'+opFmtUsd(exposure)+' <span style="font-size:13px;font-weight:500">('+expPct+'%)</span></div>'+
+       '<div class="op-prog"><div style="width:'+expPct+'%;background:'+expCol+'"></div></div>'+
+       '<div class="meta">剩余缓冲 <b>'+opFmtUsd(cap - exposure)+'</b>（黄线 '+opFmtUsd(expWarn)+'）</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">已实现期权收益（年度目标 '+Number(s.target_annual_return||20)+'%）</div>'+
+       '<div class="val '+(realPnl>=0?"up":"down")+'">'+opFmtUsd(realPnl, true)+'</div>'+
+       '<div class="op-prog"><div style="width:'+goalPct+'%;background:var(--navy)"></div></div>'+
+       '<div class="meta">胜率 <b>'+winRate+'%</b>（'+wins+'/'+closedTr.length+'笔）· 目标 '+opFmtUsd(goalAmt)+' ('+goalPct+'%)</div></div>';
+
+  h += '<div class="qt-card"><div class="nm">当前在手合约</div>'+
+       '<div class="val">'+openContracts+' <span style="font-size:14px;font-weight:500">手</span> <span style="font-size:13px;font-weight:400;color:var(--sec)">/ 历史 '+closedTr.length+' 笔</span></div>'+
+       '<div class="meta">'+(minDte!==null?('最近到期：<b class="'+(minDte<=5?"up":"")+'">'+minDte+' 天 (DTE)</b>'+(minDte<=5?' ⚠️ 临盘处理':'')):'当前空仓等待回调机会')+'</div></div>';
+  h += '</div>';
+  return h;
+}
+
+function renderOpPane(){
+  opDispose();
+  const pane = document.getElementById("pane");
+  if(opErr || !opData){ pane.innerHTML = '<div class="empty">'+esc(opErr||"暂无数据")+'</div>'; return; }
+  let h = opRenderKpi();
+  if(opSub==="pool") h += opRenderPool();
+  else if(opSub==="calc") h += opRenderCalcAndAdvice();
+  else if(opSub==="trades") h += opRenderTrades();
+  else h += opRenderManual();
+  pane.innerHTML = h;
+
+  const br = document.getElementById("opBtnRef"); if(br) br.onclick = opRefreshPrices;
+  const bs = document.getElementById("opBtnSet"); if(bs) bs.onclick = opModalSettings;
+  const bn = document.getElementById("opBtnNewTr"); if(bn) bn.onclick = ()=> opModalTrade(null);
+
+  if(opSub==="pool") opBindPool(pane);
+  else if(opSub==="calc") opBindCalc(pane);
+  else if(opSub==="trades") opBindTrades(pane);
+  else opBindManual(pane);
+}
+
+// ---------- Tab 1: 5 席位期权池 & 财报排雷雷达 ----------
+function opEarnBadge(it){
+  const buf = Number((opData.settings||{}).earnings_buffer_days)||35;
+  if(!it.next_earnings) return { red: false, html: '<span class="qt-badge ok">🟢 ETF 无财报雷</span>' };
+  const d = opDaysBetween(opToday(), it.next_earnings);
+  if(d==null) return { red: false, html: '<span class="qt-badge ok">🟢 财报日待定</span>' };
+  if(d <= buf && d >= -2) return { red: true, html: '<span class="qt-badge act">🔴 '+d+'天后财报（跳过）</span>' };
+  return { red: false, html: '<span class="qt-badge ok">🟢 安全（'+d+'天后）</span>' };
+}
+
+function opRenderPool(){
+  const seats = opData.seats||[], pool = opData.pool||[], today = opToday();
+  let h = '<div class="op-bar" style="margin-top:4px"><span style="font-size:13px;color:var(--sec)">遵循「一席位一行业、同席位同时最多派 1 只上场」原则 · 机动缓冲位 $15,000–$20,000</span>'+
+          '<button class="op-btn sm" id="opBtnAddTicker">＋ 新增标的</button></div>';
+  seats.forEach(seat=>{
+    const items = pool.filter(x=>x.seat_id===seat.id);
+    h += '<div class="op-seat-hd" style="border-left-color:'+esc(seat.color||"#1f3050")+'"><span class="nm">'+esc(seat.name)+'</span><span class="desc">预算 ≤ '+opFmtUsd(seat.budget)+' · '+esc(seat.desc||"")+'</span></div>';
+    h += '<div class="op-pool-grid">';
+    items.forEach(it=>{
+      const eb = opEarnBadge(it);
+      const px = Number(it.price)||0, k = Number(it.target_strike)||0, prem = Number(it.est_premium)||0;
+      const dte = Math.max(1, opDaysBetween(today, it.target_expiry) || 35);
+      const ann = k > 0 ? (prem / k) * (365 / dte) * 100 : 0;
+      const be = k - prem;
+      const cush = px > 0 ? (px - be) / px * 100 : 0;
+      h += '<div class="op-pcard'+(eb.red?" red":"")+'">'+
+           '<div class="op-pcard-top"><div><b style="font-size:16px">'+esc(it.ticker)+'</b> '+esc(it.name||"")+' <span class="qt-badge ok" style="font-size:11px;padding:1px 7px">'+esc(it.role||"")+'</span>'+
+           '<div style="font-size:12px;color:var(--sec);margin-top:3px">现价 <b>$'+px.toFixed(2)+'</b> · PE '+esc(it.pe||"—")+' · 硬底 <b>'+esc(it.floor_range||"—")+'</b></div></div>'+eb.html+'</div>'+
+           '<div class="op-kv">'+
+             '<div><div class="k">目标 Put</div><div class="v">$'+k+' ('+dte+'d)</div></div>'+
+             '<div><div class="k">参考权利金</div><div class="v">$'+prem.toFixed(2)+'</div></div>'+
+             '<div><div class="k">静态年化</div><div class="v '+(ann>=18?"up":"")+'">'+ann.toFixed(1)+'%</div></div>'+
+             '<div><div class="k">安全垫跌幅</div><div class="v">'+cush.toFixed(1)+'%</div></div>'+
+           '</div>'+
+           '<div style="font-size:11.5px;color:var(--muted)">等效接股 $'+be.toFixed(2)+' · IV30 '+Number(it.iv30||0).toFixed(1)+'% ('+esc(it.iv_rank||"—")+') · '+esc(it.floor_note||"")+'</div>'+
+           '<div class="op-advice">'+esc(it.action_advice||"暂无建议")+'</div>'+
+           '<div class="op-actions"><button class="op-btn sm pri" data-opopen="'+esc(it.id)+'">⚡ 记一笔开仓</button>'+
+           '<button class="op-btn sm" data-opedit="'+esc(it.id)+'">✏️ 编辑</button>'+
+           '<button class="op-btn sm" data-opdel="'+esc(it.id)+'" style="color:#a3302b">删除</button></div></div>';
+    });
+    h += '</div>';
+  });
+  return h;
+}
+
+function opBindPool(pane){
+  const addB = document.getElementById("opBtnAddTicker");
+  if(addB) addB.onclick = ()=> opModalTicker(null);
+  pane.querySelectorAll("[data-opopen]").forEach(b=> b.onclick=()=>{
+    const it = (opData.pool||[]).find(x=>x.id===b.dataset.opopen);
+    opModalTrade(it);
+  });
+  pane.querySelectorAll("[data-opedit]").forEach(b=> b.onclick=()=>{
+    const it = (opData.pool||[]).find(x=>x.id===b.dataset.opedit);
+    opModalTicker(it);
+  });
+  pane.querySelectorAll("[data-opdel]").forEach(b=> b.onclick=()=>{
+    if(!confirm("确认从期权池删除 "+b.dataset.opdel+" ？")) return;
+    opData.pool = (opData.pool||[]).filter(x=>x.id!==b.dataset.opdel);
+    opSave("删除期权池标的 "+b.dataset.opdel);
+  });
+}
+
+// ---------- Tab 2: 买卖建议看板 & 3 秒期权计算器 ----------
+function opRenderCalcAndAdvice(){
+  const pool = opData.pool||[];
+  const g1 = [], g2 = [], g3 = [];
+  pool.forEach(it=>{
+    const eb = opEarnBadge(it);
+    if(eb.red || it.priority==="avoid") g3.push(it);
+    else if(it.priority==="high") g1.push(it);
+    else g2.push(it);
+  });
+  const mkGrp = (title, arr, cls) => '<div class="qt-box" style="margin-bottom:10px;padding:12px 14px"><div style="font-weight:700;font-size:14px;margin-bottom:6px">'+title+' ('+arr.length+')</div>'+
+    (arr.length ? arr.map(it=>'<div style="border-top:1px dashed var(--border);padding:7px 0;font-size:12.5px"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+esc(it.ticker)+' '+esc(it.name)+' · $'+Number(it.price||0).toFixed(2)+'</b><button class="op-btn sm" data-opadv="'+esc(it.id)+'">改建议</button></div><div style="color:var(--sec);margin-top:3px">'+esc(it.action_advice||"")+'</div></div>').join("") : '<div style="font-size:12px;color:var(--muted)">暂无</div>')+'</div>';
+
+  const modes = [["put","卖 Put"],["call","卖 Call(备兑)"],["roll","移仓 Roll"],["bps","看跌价差 BPS"]];
+  let calcFields = "";
+  if(opCalcMode==="put"){
+    calcFields = '<div class="op-calc-grid">'+
+      '<div class="op-field"><label>标的现价 ($)</label><input id="oc1" type="number" step="0.01" value="141.83"></div>'+
+      '<div class="op-field"><label>Put 行权价 ($)</label><input id="oc2" type="number" step="0.5" value="130"></div>'+
+      '<div class="op-field"><label>权利金 ($)</label><input id="oc3" type="number" step="0.05" value="3.50"></div>'+
+      '<div class="op-field"><label>剩余天数 DTE</label><input id="oc4" type="number" step="1" value="35"></div></div>';
+  }else if(opCalcMode==="call"){
+    calcFields = '<div class="op-calc-grid">'+
+      '<div class="op-field"><label>持股净成本 ($)</label><input id="oc1" type="number" step="0.01" value="136.70"></div>'+
+      '<div class="op-field"><label>Call 行权价 ($)</label><input id="oc2" type="number" step="0.5" value="145"></div>'+
+      '<div class="op-field"><label>权利金 ($)</label><input id="oc3" type="number" step="0.05" value="2.80"></div>'+
+      '<div class="op-field"><label>剩余天数 DTE</label><input id="oc4" type="number" step="1" value="30"></div></div>';
+  }else if(opCalcMode==="roll"){
+    calcFields = '<div class="op-calc-grid">'+
+      '<div class="op-field"><label>旧单买回价 ($)</label><input id="oc1" type="number" step="0.05" value="2.10"></div>'+
+      '<div class="op-field"><label>新单卖出价 ($)</label><input id="oc2" type="number" step="0.05" value="4.20"></div>'+
+      '<div class="op-field"><label>新行权价 ($)</label><input id="oc3" type="number" step="0.5" value="125"></div>'+
+      '<div class="op-field"><label>新单天数 DTE</label><input id="oc4" type="number" step="1" value="35"></div></div>';
+  }else{
+    calcFields = '<div class="op-calc-grid">'+
+      '<div class="op-field"><label>卖高 Put 行权价</label><input id="oc1" type="number" step="0.5" value="130"></div>'+
+      '<div class="op-field"><label>卖高 Put 权利金</label><input id="oc2" type="number" step="0.05" value="3.50"></div>'+
+      '<div class="op-field"><label>买低 Put 行权价</label><input id="oc3" type="number" step="0.5" value="120"></div>'+
+      '<div class="op-field"><label>买低 Put 权利金</label><input id="oc4" type="number" step="0.05" value="1.50"></div>'+
+      '<div class="op-field"><label>剩余天数 DTE</label><input id="oc5" type="number" step="1" value="35"></div></div>';
+  }
+
+  return '<div class="qt-dual">'+
+    '<div>'+mkGrp("🟢 优先盯回调出手", g1)+mkGrp("🟡 等回调再看 / 观望", g2)+mkGrp("🔴 财报红灯休战区", g3)+'</div>'+
+    '<div class="qt-box"><div class="qt-box-hd"><span class="t">🧮 3 秒期权年化 & 安全垫计算器</span></div>'+
+      '<div class="ranges" style="margin:4px 0 8px">'+modes.map(([k,lb])=>'<button class="rg'+(opCalcMode===k?" on":"")+'" data-ocm="'+k+'">'+lb+'</button>').join("")+'</div>'+
+      calcFields + '<div id="opCalcOut" class="op-res"></div></div></div>';
+}
+
+function opUpdateCalc(){
+  const out = document.getElementById("opCalcOut"); if(!out) return;
+  const v = id => Number((document.getElementById(id)||{}).value)||0;
+  let items = [], warn = "";
+  if(opCalcMode==="put"){
+    const px=v("oc1"), k=v("oc2"), prem=v("oc3"), d=Math.max(1,v("oc4"));
+    const ann = k>0 ? (prem/k)*(365/d)*100 : 0, be = k-prem, cush = px>0 ? (px-be)/px*100 : 0;
+    items = [["静态年化", ann.toFixed(1)+"%"], ["1手红包 / 担保金", "$"+(prem*100).toFixed(0)+" / $"+(k*100).toFixed(0)], ["等效接股价", "$"+be.toFixed(2)], ["距现价安全垫", cush.toFixed(1)+"%"]];
+    warn = ann >= 18 ? "✅ 年化达标（叠加底层 3.8% 吃息后约 "+(ann+3.8).toFixed(1)+"%）" : "⚠️ 静态年化偏低，建议耐心等回调再出手";
+  }else if(opCalcMode==="call"){
+    const cost=v("oc1"), k=v("oc2"), prem=v("oc3"), d=Math.max(1,v("oc4"));
+    const rentAnn = cost>0 ? (prem/cost)*(365/d)*100 : 0;
+    const totAnn = cost>0 ? ((k-cost+prem)/cost)*(365/d)*100 : 0;
+    items = [["静态收租年化", rentAnn.toFixed(1)+"%"], ["行权止盈总年化", totAnn.toFixed(1)+"%"], ["摊薄后净成本", "$"+(cost-prem).toFixed(2)], ["1手权利金", "$"+(prem*100).toFixed(0)]];
+    warn = k < cost ? "🔴 红灯警告：Call 行权价低于持股净成本，严防被行权割肉！" : "✅ 行权价高于成本，安全备兑收租";
+  }else if(opCalcMode==="roll"){
+    const buy=v("oc1"), sell=v("oc2"), k=v("oc3"), d=Math.max(1,v("oc4"));
+    const net = sell - buy, netAnn = k>0 ? (net/k)*(365/d)*100 : 0, newAnn = k>0 ? (sell/k)*(365/d)*100 : 0;
+    items = [["移仓净收/付 (1手)", (net>=0?"+":"")+"$"+(net*100).toFixed(0)], ["盈透显示净价", (net>=0?"+":"")+net.toFixed(2)], ["按净收入年化", netAnn.toFixed(1)+"%"], ["新单单独年化", newAnn.toFixed(1)+"%"]];
+    warn = net > 0 ? "✅ Net Credit（净收钱移仓），符合纪律" : "🔴 警告：净付钱（Net Debit）移仓，请慎重";
+  }else{
+    const kh=v("oc1"), ph=v("oc2"), kl=v("oc3"), pl=v("oc4"), d=Math.max(1,v("oc5"));
+    const net = ph - pl, width = Math.max(0.01, kh - kl);
+    const maxProf = net * 100, maxLoss = (width - net) * 100, be = kh - net;
+    const roc = maxLoss>0 ? maxProf/maxLoss*100 : 0, ann = roc * (365/d);
+    items = [["最大盈利 / 最大亏损", "$"+maxProf.toFixed(0)+" / $"+maxLoss.toFixed(0)], ["盈亏平衡点", "$"+be.toFixed(2)], ["盈亏比", (maxLoss>0?(maxProf/maxLoss):0).toFixed(2)+" : 1"], ["单次 / 年化回报", roc.toFixed(1)+"% / "+ann.toFixed(1)+"%"]];
+    warn = maxLoss > 850 ? "🔴 警告：单套最大亏损超过 $850，建议缩窄行权价宽度！" : "✅ 风险可控，最大亏损在 $850 纪律线内";
+  }
+  out.innerHTML = '<div class="op-res-grid">'+items.map(([k,val])=>'<div><div class="rk">'+k+'</div><div class="rv">'+val+'</div></div>').join("")+'</div>'+
+                  '<div style="margin-top:8px;font-size:12.5px;font-weight:600;color:'+(warn.startsWith("🔴")?"#b42318":(warn.startsWith("⚠️")?"#8a5600":"#226b3a"))+'">'+warn+'</div>';
+}
+
+function opBindCalc(pane){
+  pane.querySelectorAll("[data-ocm]").forEach(b=> b.onclick=()=>{ opCalcMode=b.dataset.ocm; renderOpPane(); });
+  pane.querySelectorAll("[data-opadv]").forEach(b=> b.onclick=()=>{
+    const it = (opData.pool||[]).find(x=>x.id===b.dataset.opadv);
+    if(it) opModalTicker(it);
+  });
+  ["oc1","oc2","oc3","oc4","oc5"].forEach(id=>{ const el=document.getElementById(id); if(el) el.oninput=opUpdateCalc; });
+  opUpdateCalc();
+}
+
+// ---------- Tab 3: 投资与交易台账 ----------
+function opRenderTrades(){
+  const all = opData.trades||[];
+  const list = opTradeFilter==="open" ? all.filter(t=>t.status==="open") : (opTradeFilter==="closed" ? all.filter(t=>t.status!=="open") : all);
+  const stMap = { open:"持仓中", expired_worthless:"到期作废(全收)", closed_early:"提前平仓", assigned:"被行权接股", rolled:"已移仓" };
+
+  let h = '<div class="qt-box"><div class="qt-box-hd"><span class="t">月度已实现收益（$）</span>'+
+          '<div class="op-actions"><button class="op-btn sm" id="opExpCsv">导出 CSV</button><button class="op-btn sm" id="opExpJson">导出 JSON</button></div></div>'+
+          '<div id="opMonChart" class="qt-chart-sm"></div></div>';
+
+  h += '<div class="qt-box"><div class="qt-box-hd"><span class="t">交易台账（'+list.length+' 笔）</span>'+
+       '<div class="ranges" style="margin:0">'+[["all","全部"],["open","持仓中"],["closed","已完结"]].map(([k,lb])=>'<button class="rg'+(opTradeFilter===k?" on":"")+'" data-optf="'+k+'">'+lb+'</button>').join("")+'</div></div>';
+  if(!list.length){
+    h += '<div class="empty">暂无符合条件的交易记录</div>';
+  }else{
+    h += '<div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>合约 / 策略</th><th>开仓日</th><th>到期/平仓日</th><th>手数/担保金</th><th>开/平价</th><th>净盈亏</th><th>天数/年化</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+    list.slice().reverse().forEach(t=>{
+      const isClosed = t.status !== "open";
+      const pnl = isClosed ? opTradePnl(t) : null;
+      const days = Math.max(1, opDaysBetween(t.open_date, isClosed ? (t.close_date||t.expiry) : opToday()) || 1);
+      const ann = (isClosed && Number(t.collateral)>0) ? (pnl / Number(t.collateral)) * (365 / days) * 100 : null;
+      h += '<tr><td><b>'+esc(t.contract||t.ticker)+'</b><div style="font-size:11.5px;color:var(--muted)">'+esc(t.strategy)+'</div></td>'+
+           '<td>'+esc(t.open_date||"—")+'</td><td>'+esc(isClosed?(t.close_date||t.expiry):t.expiry)+'</td>'+
+           '<td>'+t.contracts+'手 · '+opFmtUsd(t.collateral)+'</td>'+
+           '<td>$'+Number(t.open_price||0).toFixed(2)+' / '+(isClosed?('$'+Number(t.close_price||0).toFixed(2)):'—')+'</td>'+
+           '<td class="'+(pnl==null?"flat":(pnl>=0?"up":"down"))+'" style="font-weight:700">'+(pnl==null?"持仓中":opFmtUsd(pnl,true))+'</td>'+
+           '<td>'+days+'天'+(ann!=null?' · <b>'+ann.toFixed(1)+'%</b>':'')+'</td>'+
+           '<td><span class="qt-badge '+(isClosed?"ok":"warn")+'">'+esc(stMap[t.status]||t.status)+'</span></td>'+
+           '<td>'+(isClosed?'':'<button class="op-btn sm pri" data-opclose="'+esc(t.id)+'">结单</button> ')+
+           '<button class="op-btn sm" data-opdeltr="'+esc(t.id)+'" style="color:#a3302b">删</button></td></tr>';
+      if(t.notes) h += '<tr><td colspan="9" style="text-align:left;white-space:normal;background:#faf9f5;font-size:12px;color:var(--sec)">📝 '+esc(t.notes)+'</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function opBindTrades(pane){
+  pane.querySelectorAll("[data-optf]").forEach(b=> b.onclick=()=>{ opTradeFilter=b.dataset.optf; renderOpPane(); });
+  pane.querySelectorAll("[data-opclose]").forEach(b=> b.onclick=()=>{
+    const tr = (opData.trades||[]).find(x=>x.id===b.dataset.opclose);
+    if(tr) opModalCloseTrade(tr);
+  });
+  pane.querySelectorAll("[data-opdeltr]").forEach(b=> b.onclick=()=>{
+    if(!confirm("确认删除该笔交易记录？")) return;
+    opData.trades = (opData.trades||[]).filter(x=>x.id!==b.dataset.opdeltr);
+    opSave("删除期权交易记录");
+  });
+  const bc = document.getElementById("opExpCsv"), bj = document.getElementById("opExpJson");
+  if(bc) bc.onclick = ()=>{
+    const hdr = ["id","ticker","strategy","contract","strike","expiry","contracts","open_date","close_date","open_price","close_price","fees","collateral","status","pnl","notes"];
+    const lines = [hdr.join(",")].concat((opData.trades||[]).map(t=>hdr.map(k=>csvField(k==="pnl"?(t.status==="open"?"":opTradePnl(t)):(t[k]??""))).join(",")));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8"})); a.download = "options_trades_"+opToday()+".csv"; a.click();
+  };
+  if(bj) bj.onclick = ()=>{
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(opData,null,2)],{type:"application/json"})); a.download = "options_backup_"+opToday()+".json"; a.click();
+  };
+
+  // 月度已实现收益柱状图
+  const el = document.getElementById("opMonChart");
+  if(el){
+    const byM = {};
+    (opData.trades||[]).filter(t=>t.status!=="open").forEach(t=>{
+      const m = String(t.close_date||t.expiry||"").slice(0,7);
+      if(m) byM[m] = Number(((byM[m]||0) + opTradePnl(t)).toFixed(2));
+    });
+    const ms = Object.keys(byM).sort();
+    const c = echarts.init(el); opCharts.push(c);
+    c.setOption({
+      animation: false, grid: { left: 52, right: 20, top: 20, bottom: 28 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: ms.length?ms:["暂无完结记录"], axisLabel: { color: "#888" } },
+      yAxis: { type: "value", axisLabel: { color: "#888", formatter: "${value}" }, splitLine: { lineStyle: { color: "#f0eee8" } } },
+      series: [{ type: "bar", barMaxWidth: 42, data: ms.map(m=>({ value: byM[m], itemStyle: { color: byM[m]>=0 ? "#2d8a4e" : "#d43f3a" } })), label: { show: true, position: "top", formatter: "${c}" } }]
+    });
+  }
+}
+
+// ---------- Tab 4: 作战手册 & 开仓前 5 步打卡 ----------
+function opRenderManual(){
+  const list = opData.checklist||[];
+  const doneCnt = list.filter(x=>x.checked).length;
+  let h = '<div class="qt-box"><div class="qt-box-hd"><div><span class="t">✅ 开仓前 5 步自查打卡（'+doneCnt+'/'+list.length+'）</span></div>'+
+          '<button class="op-btn sm" id="opResetCk">一键重置打卡</button></div>';
+  list.forEach(it=>{
+    h += '<label class="op-chk'+(it.checked?" done":"")+'"><input type="checkbox" data-opck="'+esc(it.id)+'"'+(it.checked?" checked":"")+'><span>'+esc(it.text)+'</span></label>';
+  });
+  h += '</div>';
+
+  h += '<div class="qt-dual">'+
+    '<div class="qt-box"><div class="qt-box-hd"><span class="t">🧭 看走势选策略 · 4 条总纲</span></div><ul style="font-size:13px;line-height:1.85;padding-left:18px;color:var(--sec)">'+
+      '<li><b>大跌/回调拉绿</b>：卖现金担保 Put（30–45 天、Delta -0.20~-0.30、贴近硬底区间）。</li>'+
+      '<li><b>大涨/反弹拉红</b>：绝不追高卖 Put；若持有正股，趁高 IV 卖高于成本线的备兑 Call。</li>'+
+      '<li><b>高价大票控风险</b>：单手担保金超席位预算时，改用看跌价差（BPS），单套最大亏损 ≤ $850。</li>'+
+      '<li><b>临近到期 / 浮盈 70%+</b>：DTE ≤ 5 天或提前落袋 70%–80% 利润时果断平仓或净收钱移仓（Net Credit Roll）。</li>'+
+    '</ul></div>'+
+    '<div class="qt-box"><div class="qt-box-hd"><span class="t">🚨 4 条保命红线</span></div><ul style="font-size:13px;line-height:1.85;padding-left:18px;color:var(--sec)">'+
+      '<li><b>严禁赌财报</b>：35 天内有财报一律亮红灯休战，财报落地后再看回调机会。</li>'+
+      '<li><b>严禁同行业扎堆</b>：5 个纯行业席位，每个席位同一时间最多只派 1 只标的上场。</li>'+
+      '<li><b>严禁加杠杆</b>：总接股敞口守住 6.5 万黄线、绝不突破 8 万本金红线，留足 1.5–2 万机动缓冲。</li>'+
+      '<li><b>严禁跌破成本卖 Call</b>：接股后备兑 Call 行权价绝不低于持股净成本，防止反弹被割肉。</li>'+
+    '</ul></div></div>';
+  return h;
+}
+
+function opBindManual(pane){
+  pane.querySelectorAll("[data-opck]").forEach(el=> el.onchange=()=>{
+    const it = (opData.checklist||[]).find(x=>x.id===el.dataset.opck);
+    if(it){ it.checked = el.checked; opSave("更新开仓打卡状态"); }
+  });
+  const rb = document.getElementById("opResetCk");
+  if(rb) rb.onclick = ()=>{ (opData.checklist||[]).forEach(x=>x.checked=false); opSave("重置开仓打卡"); };
+}
+
+// ---------- 弹窗表单（账户设置 / 标的编辑 / 开仓 / 结单）----------
+function opShowModal(title, bodyHtml, onSubmit){
+  const bg = document.createElement("div"); bg.className = "op-modal-bg";
+  bg.innerHTML = '<div class="op-modal"><h3>'+esc(title)+'</h3><form id="opMForm">'+bodyHtml+
+    '<div class="op-actions" style="justify-content:flex-end;margin-top:14px"><button type="button" class="op-btn" id="opMCancel">取消</button><button type="submit" class="op-btn pri">保存</button></div></form></div>';
+  document.body.appendChild(bg);
+  const close = ()=> bg.remove();
+  bg.onclick = e => { if(e.target===bg) close(); };
+  bg.querySelector("#opMCancel").onclick = close;
+  bg.querySelector("#opMForm").onsubmit = e => { e.preventDefault(); onSubmit(new FormData(e.target)); close(); };
+}
+
+function opModalSettings(){
+  const s = opData.settings||{};
+  opShowModal("⚙️ 账户与风控设置",
+    '<div class="op-calc-grid">'+
+    '<div class="op-field"><label>账户总本金 ($)</label><input name="total_capital" type="number" value="'+(s.total_capital||80000)+'"></div>'+
+    '<div class="op-field"><label>年度收益目标 (%)</label><input name="target_annual_return" type="number" step="0.5" value="'+(s.target_annual_return||20)+'"></div>'+
+    '<div class="op-field"><label>底层吃息标的</label><input name="cash_etf_ticker" value="'+esc(s.cash_etf_ticker||"SGOV")+'"></div>'+
+    '<div class="op-field"><label>底层吃息金额 ($)</label><input name="cash_etf_amount" type="number" value="'+(s.cash_etf_amount||80000)+'"></div>'+
+    '<div class="op-field"><label>底层预估年化 (%)</label><input name="cash_etf_yield" type="number" step="0.1" value="'+(s.cash_etf_yield||3.8)+'"></div>'+
+    '<div class="op-field"><label>财报避险天数</label><input name="earnings_buffer_days" type="number" value="'+(s.earnings_buffer_days||35)+'"></div>'+
+    '<div class="op-field"><label>敞口黄线 ($)</label><input name="max_exposure_warn" type="number" value="'+(s.max_exposure_warn||65000)+'"></div>'+
+    '<div class="op-field"><label>敞口红线 ($)</label><input name="max_exposure_limit" type="number" value="'+(s.max_exposure_limit||80000)+'"></div></div>',
+    fd => {
+      ["total_capital","target_annual_return","cash_etf_amount","cash_etf_yield","earnings_buffer_days","max_exposure_warn","max_exposure_limit"].forEach(k=> opData.settings[k] = Number(fd.get(k))||0);
+      opData.settings.cash_etf_ticker = String(fd.get("cash_etf_ticker")||"SGOV").trim();
+      opSave("更新期权账户设置");
+    });
+}
+
+function opModalTicker(it){
+  const isNew = !it, x = it || { seat_id:(opData.seats[0]||{}).id, role:"主力", priority:"medium", target_expiry:"", next_earnings:"" };
+  const seatOpts = (opData.seats||[]).map(s=>'<option value="'+esc(s.id)+'"'+(s.id===x.seat_id?" selected":"")+'>'+esc(s.name)+'</option>').join("");
+  const priOpts = [["high","🟢 优先盯回调"],["medium","🟡 等回调再看"],["watch","🟠 观望"],["avoid","🔴 财报休战"]].map(([k,lb])=>'<option value="'+k+'"'+(k===x.priority?" selected":"")+'>'+lb+'</option>').join("");
+  opShowModal(isNew ? "＋ 新增期权池标的" : "✏️ 编辑标的 "+x.ticker,
+    '<div class="op-calc-grid">'+
+    '<div class="op-field"><label>股票代码</label><input name="ticker" required value="'+esc(x.ticker||"")+'"'+(isNew?"":" readonly")+'></div>'+
+    '<div class="op-field"><label>中文名称</label><input name="name" value="'+esc(x.name||"")+'"></div>'+
+    '<div class="op-field"><label>所属席位</label><select name="seat_id">'+seatOpts+'</select></div>'+
+    '<div class="op-field"><label>角色</label><input name="role" value="'+esc(x.role||"主力")+'"></div>'+
+    '<div class="op-field"><label>最新股价 ($)</label><input name="price" type="number" step="0.01" value="'+(x.price||0)+'"></div>'+
+    '<div class="op-field"><label>IV30 (%)</label><input name="iv30" type="number" step="0.1" value="'+(x.iv30||0)+'"></div>'+
+    '<div class="op-field"><label>PE/估值标签</label><input name="pe" value="'+esc(x.pe||"")+'"></div>'+
+    '<div class="op-field"><label>硬底区间</label><input name="floor_range" value="'+esc(x.floor_range||"")+'"></div>'+
+    '<div class="op-field"><label>下次财报日 (ETF留空)</label><input name="next_earnings" type="date" value="'+esc(x.next_earnings||"")+'"></div>'+
+    '<div class="op-field"><label>优先级</label><select name="priority">'+priOpts+'</select></div>'+
+    '<div class="op-field"><label>目标到期日</label><input name="target_expiry" type="date" value="'+esc(x.target_expiry||"")+'"></div>'+
+    '<div class="op-field"><label>目标行权价 ($)</label><input name="target_strike" type="number" step="0.5" value="'+(x.target_strike||0)+'"></div>'+
+    '<div class="op-field"><label>参考权利金 ($)</label><input name="est_premium" type="number" step="0.05" value="'+(x.est_premium||0)+'"></div>'+
+    '<div class="op-field"><label>硬底说明</label><input name="floor_note" value="'+esc(x.floor_note||"")+'"></div></div>'+
+    '<div class="op-field"><label>操作建议</label><textarea name="action_advice" rows="2">'+esc(x.action_advice||"")+'</textarea></div>',
+    fd => {
+      const tk = String(fd.get("ticker")||"").trim().toUpperCase(); if(!tk) return;
+      const obj = isNew ? { id: tk, ticker: tk } : x;
+      ["name","seat_id","role","pe","floor_range","next_earnings","priority","target_expiry","floor_note","action_advice"].forEach(k=> obj[k] = String(fd.get(k)||"").trim());
+      ["price","iv30","target_strike","est_premium"].forEach(k=> obj[k] = Number(fd.get(k))||0);
+      if(isNew) opData.pool.push(obj);
+      opSave((isNew?"新增":"编辑")+"期权标的 "+tk);
+    });
+}
+
+function opModalTrade(it){
+  const tk = it ? it.ticker : "", strike = it ? (it.target_strike||0) : 0, exp = it ? (it.target_expiry||"") : "", prem = it ? (it.est_premium||0) : 0;
+  const expShort = exp ? exp.replace(/-/g,"").slice(2) : "";
+  const defContract = tk && strike ? (tk+" "+expShort+" "+strike+" P") : "";
+  const seatOpts = (opData.seats||[]).map(s=>'<option value="'+esc(s.id)+'"'+(it&&s.id===it.seat_id?" selected":"")+'>'+esc(s.name)+'</option>').join("");
+  const stratOpts = ["Short Put","Covered Call","Bull Put Spread","Collar","Roll","LEAPS Call","Long Stock"].map(s=>'<option value="'+s+'">'+s+'</option>').join("");
+  opShowModal("⚡ 记一笔开仓",
+    '<div class="op-calc-grid">'+
+    '<div class="op-field"><label>标的 Ticker</label><input name="ticker" required value="'+esc(tk)+'"></div>'+
+    '<div class="op-field"><label>席位</label><select name="seat_id">'+seatOpts+'</select></div>'+
+    '<div class="op-field"><label>策略类型</label><select name="strategy">'+stratOpts+'</select></div>'+
+    '<div class="op-field"><label>合约名称</label><input name="contract" required value="'+esc(defContract)+'"></div>'+
+    '<div class="op-field"><label>行权价 ($)</label><input name="strike" type="number" step="0.5" value="'+strike+'"></div>'+
+    '<div class="op-field"><label>到期日</label><input name="expiry" type="date" required value="'+esc(exp)+'"></div>'+
+    '<div class="op-field"><label>手数</label><input name="contracts" type="number" value="1"></div>'+
+    '<div class="op-field"><label>占用担保金 ($)</label><input name="collateral" type="number" value="'+(strike*100)+'"></div>'+
+    '<div class="op-field"><label>开仓日</label><input name="open_date" type="date" value="'+opToday()+'"></div>'+
+    '<div class="op-field"><label>开仓权利金 ($)</label><input name="open_price" type="number" step="0.01" value="'+prem+'"></div></div>'+
+    '<div class="op-field"><label>开仓逻辑 / 备注</label><textarea name="notes" rows="2"></textarea></div>',
+    fd => {
+      const tr = {
+        id: "tr_" + Date.now().toString(36),
+        ticker: String(fd.get("ticker")||"").trim().toUpperCase(),
+        seat_id: String(fd.get("seat_id")||""),
+        strategy: String(fd.get("strategy")||"Short Put"),
+        contract: String(fd.get("contract")||"").trim(),
+        strike: Number(fd.get("strike"))||0,
+        expiry: String(fd.get("expiry")||""),
+        contracts: Number(fd.get("contracts"))||1,
+        multiplier: 100,
+        open_date: String(fd.get("open_date")||opToday()),
+        close_date: "",
+        open_price: Number(fd.get("open_price"))||0,
+        close_price: 0,
+        fees: 0,
+        collateral: Number(fd.get("collateral"))||0,
+        status: "open",
+        notes: String(fd.get("notes")||"").trim(),
+      };
+      opData.trades.push(tr);
+      opSub = "trades"; renderOpSubBar();
+      opSave("记录开仓 "+tr.contract);
+    });
+}
+
+function opModalCloseTrade(tr){
+  opShowModal("结单 / 平仓 · "+tr.contract,
+    '<div class="op-calc-grid">'+
+    '<div class="op-field"><label>结单方式</label><select name="status"><option value="expired_worthless">到期作废（全收）</option><option value="closed_early">提前平仓</option><option value="assigned">被行权接股</option><option value="rolled">已移仓</option></select></div>'+
+    '<div class="op-field"><label>平仓/到期日</label><input name="close_date" type="date" value="'+opToday()+'"></div>'+
+    '<div class="op-field"><label>平仓价格 ($，作废填0)</label><input name="close_price" type="number" step="0.01" value="0"></div>'+
+    '<div class="op-field"><label>手续费 ($)</label><input name="fees" type="number" step="0.01" value="1.05"></div></div>'+
+    '<div class="op-field"><label>复盘笔记</label><textarea name="notes" rows="2">'+esc(tr.notes||"")+'</textarea></div>',
+    fd => {
+      tr.status = String(fd.get("status")||"expired_worthless");
+      tr.close_date = String(fd.get("close_date")||opToday());
+      tr.close_price = Number(fd.get("close_price"))||0;
+      tr.fees = Number(fd.get("fees"))||0;
+      tr.notes = String(fd.get("notes")||"").trim();
+      opSave("结单 "+tr.contract);
+    });
 }
 </script>
 </body>
