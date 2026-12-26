@@ -207,8 +207,10 @@ def ad_tushare_sf_stock_yoy(ind, ctx):
 
 
 def ad_gdzctz(ind, ctx):
-    """东方财富：城镇固定资产投资，当月同比。"""
-    df = get_ak().macro_china_gdzctz()
+    """东方财富：城镇固定资产投资，当月同比（兼容 akshare >= 1.20.42 更名为 macro_china_fixed_asset_investment）。"""
+    ak = get_ak()
+    fn = getattr(ak, "macro_china_fixed_asset_investment", None) or getattr(ak, "macro_china_gdzctz")
+    df = fn()
     return pairs_from(df, find_col(df, "月份") or df.columns[0], find_col(df, "同比") or df.columns[2], True)
 
 
