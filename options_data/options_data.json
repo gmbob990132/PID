@@ -5,8 +5,8 @@
     "cash_etf_amount": 80000,
     "cash_etf_yield": 3.8,
     "target_annual_return": 20,
-    "max_exposure_warn": 65000,
-    "max_exposure_limit": 80000,
+    "max_exposure_warn": 14000,
+    "max_exposure_limit": 14000,
     "earnings_buffer_days": 35,
     "updated_at": "2026-12-28 21:37"
   },
