@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T07:33:18+00:00",
+  "generated_at": "2026-12-28T08:30:11+00:00",
   "metric": {
     "id": "al_social_inv",
     "name": "社会库存",
@@ -224,6 +224,12 @@
       "value": 40.0,
       "change": 0.6000000000000014,
       "src_change": 0.6
+    },
+    {
+      "date": "2026-12-28",
+      "value": 40.3,
+      "change": 0.29999999999999716,
+      "src_change": 0.3
     }
   ]
 }

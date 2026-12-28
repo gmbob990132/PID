@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T07:33:18+00:00",
+  "generated_at": "2026-12-28T08:30:11+00:00",
   "metric": {
     "id": "al_anode",
     "name": "预焙阳极",
@@ -509,6 +509,12 @@
     },
     {
       "date": "2026-12-25",
+      "value": 6308.0,
+      "change": 0.0,
+      "src_change": 0.0
+    },
+    {
+      "date": "2026-12-28",
       "value": 6308.0,
       "change": 0.0,
       "src_change": 0.0
