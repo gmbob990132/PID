@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T08:30:11+00:00",
+  "generated_at": "2026-12-29T08:36:40+00:00",
   "module": "aluminum",
-  "today": "2026-12-28",
+  "today": "2026-12-29",
   "metrics": [
     {
       "id": "al_spot_east",
@@ -14,16 +14,16 @@
       "hide_overview": false,
       "hide_chart": false,
       "latest": {
-        "date": "2026-12-28",
-        "value": 18510.0,
-        "mom": -130.0,
+        "date": "2026-12-29",
+        "value": 18410.0,
+        "mom": -100.0,
         "yoy": null,
-        "src_change": -130.0,
+        "src_change": -100.0,
         "region": null
       },
       "updated_today": true,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -38,16 +38,16 @@
       "hide_overview": false,
       "hide_chart": false,
       "latest": {
-        "date": "2026-12-28",
-        "value": 18440.0,
-        "mom": -180.0,
+        "date": "2026-12-29",
+        "value": 18350.0,
+        "mom": -90.0,
         "yoy": null,
-        "src_change": -180.0,
+        "src_change": -90.0,
         "region": null
       },
       "updated_today": true,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -62,16 +62,16 @@
       "hide_overview": false,
       "hide_chart": false,
       "latest": {
-        "date": "2026-12-28",
-        "value": 18380.0,
-        "mom": -170.0,
+        "date": "2026-12-29",
+        "value": 18260.0,
+        "mom": -120.0,
         "yoy": null,
-        "src_change": -170.0,
+        "src_change": -120.0,
         "region": null
       },
       "updated_today": true,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -93,9 +93,9 @@
         "src_change": 0.3,
         "region": null
       },
-      "updated_today": true,
+      "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
         "rows_written": 12
       }
@@ -110,18 +110,18 @@
       "hide_overview": false,
       "hide_chart": false,
       "latest": {
-        "date": "2026-12-25",
-        "value": 18200.0,
-        "mom": -345.0,
-        "yoy": -4075.0,
+        "date": "2026-12-28",
+        "value": 18075.0,
+        "mom": -125.0,
+        "yoy": -4330.0,
         "src_change": null,
         "region": null
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
-        "rows_written": 266
+        "rows_written": 267
       }
     },
     {
@@ -134,18 +134,18 @@
       "hide_overview": false,
       "hide_chart": false,
       "latest": {
-        "date": "2026-12-25",
-        "value": 2619.0,
-        "mom": -4.0,
-        "yoy": -27.0,
+        "date": "2026-12-28",
+        "value": 2607.0,
+        "mom": -12.0,
+        "yoy": -186.0,
         "src_change": null,
         "region": null
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
-        "rows_written": 266
+        "rows_written": 267
       }
     },
     {
@@ -158,16 +158,16 @@
       "hide_overview": false,
       "hide_chart": true,
       "latest": {
-        "date": "2026-12-24",
-        "value": 2583.0,
-        "mom": -50.0,
-        "yoy": -370.0,
+        "date": "2026-12-29",
+        "value": 2564.5,
+        "mom": -18.5,
+        "yoy": -386.0,
         "src_change": null,
         "region": null
       },
-      "updated_today": false,
+      "updated_today": true,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
         "rows_written": 2536
       }
@@ -182,18 +182,18 @@
       "hide_overview": false,
       "hide_chart": false,
       "latest": {
-        "date": "2026-12-23",
-        "value": 22.39,
-        "mom": 0.5600000000000023,
-        "yoy": -29.57,
+        "date": "2026-12-24",
+        "value": 22.38,
+        "mom": -0.010000000000001563,
+        "yoy": -29.720000000000002,
         "src_change": null,
         "region": null
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
-        "rows_written": 249
+        "rows_written": 250
       }
     },
     {
@@ -206,7 +206,7 @@
       "hide_overview": false,
       "hide_chart": false,
       "latest": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "value": 2670.0,
         "mom": 0.0,
         "yoy": null,
@@ -215,7 +215,7 @@
       },
       "updated_today": true,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -230,16 +230,16 @@
       "hide_overview": false,
       "hide_chart": false,
       "latest": {
-        "date": "2026-12-28",
-        "value": 18540.0,
-        "mom": -150.0,
+        "date": "2026-12-29",
+        "value": 18440.0,
+        "mom": -100.0,
         "yoy": null,
-        "src_change": -150.0,
+        "src_change": -100.0,
         "region": "无锡"
       },
       "updated_today": true,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -254,7 +254,7 @@
       "hide_overview": false,
       "hide_chart": true,
       "latest": {
-        "date": "2026-12-28",
+        "date": "2026-12-29",
         "value": 6308.0,
         "mom": 0.0,
         "yoy": null,
@@ -263,7 +263,7 @@
       },
       "updated_today": true,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
         "rows_written": 1
       }
@@ -278,16 +278,16 @@
       "hide_overview": true,
       "hide_chart": true,
       "latest": {
-        "date": "2026-12-25",
-        "value": 440.0,
-        "mom": -95.0,
+        "date": "2026-12-28",
+        "value": 435.0,
+        "mom": -5.0,
         "yoy": null,
         "src_change": null,
         "region": null
       },
       "updated_today": false,
       "last_ingest": {
-        "run_at": "2026-12-28T08:29:58+00:00",
+        "run_at": "2026-12-29T08:36:27+00:00",
         "status": "ok",
         "rows_written": 30
       }
