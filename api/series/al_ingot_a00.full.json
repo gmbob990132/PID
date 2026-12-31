@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T08:16:50+00:00",
+  "generated_at": "2026-12-31T08:13:20+00:00",
   "metric": {
     "id": "al_ingot_a00",
     "name": "A00铝锭",
@@ -518,6 +518,12 @@
       "value": 18190.0,
       "change": -250.0,
       "src_change": -250.0
+    },
+    {
+      "date": "2026-12-31",
+      "value": 17870.0,
+      "change": -320.0,
+      "src_change": -320.0
     }
   ]
 }
