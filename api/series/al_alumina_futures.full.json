@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T08:13:20+00:00",
+  "generated_at": "2027-01-01T08:40:37+00:00",
   "metric": {
     "id": "al_alumina_futures",
     "name": "氧化铝主力",
@@ -2125,6 +2125,18 @@
       "date": "2026-12-29",
       "value": 2603.0,
       "change": -4.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-30",
+      "value": 2629.0,
+      "change": 26.0,
+      "src_change": null
+    },
+    {
+      "date": "2026-12-31",
+      "value": 2664.0,
+      "change": 35.0,
       "src_change": null
     }
   ]
